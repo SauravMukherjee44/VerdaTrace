@@ -285,7 +285,23 @@ export function SpatialWorkbench({
 }: SpatialWorkbenchProps) {
   const baselineContainer = useRef<HTMLDivElement>(null);
   const currentContainer = useRef<HTMLDivElement>(null);
+  const mapPanel = useRef<HTMLElement>(null);
   const mapStack = useRef<HTMLDivElement>(null);
+  const [mapExpanded, setMapExpanded] = useState(false);
+
+  useEffect(() => {
+    if (!mapExpanded) return;
+    const previousOverflow = document.body.style.overflow;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMapExpanded(false);
+    };
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [mapExpanded]);
   const baselineMap = useRef<MapLibreMap | null>(null);
   const currentMap = useRef<MapLibreMap | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -1284,30 +1300,42 @@ export function SpatialWorkbench({
             </div>
           </aside>
 
-          <main className="spatial-map-panel">
+          <section ref={mapPanel} className={`spatial-map-panel${mapExpanded ? " is-expanded" : ""}`} aria-label="Spatial comparison map">
             <div className="spatial-map-toolbar">
               <div className="spatial-map-tools">
-                <button onClick={() => baselineMap.current?.zoomIn()}>
+                <button aria-label="Zoom in" onClick={() => baselineMap.current?.zoomIn()}>
                   <Plus size={15} />
                 </button>
-                <button onClick={() => baselineMap.current?.zoomOut()}>
+                <button aria-label="Zoom out" onClick={() => baselineMap.current?.zoomOut()}>
                   <Minus size={15} />
                 </button>
-                <button onClick={resetView} title="Fit or reset view">
+                <button onClick={resetView} title="Fit or reset view" aria-label="Fit or reset view">
                   <LocateFixed size={15} />
                 </button>
                 <button
                   className={measuring ? "active" : ""}
                   onClick={toggleMeasure}
                   title="Measure distance"
+                  aria-label="Measure distance"
+                  aria-pressed={measuring}
                 >
                   <Ruler size={15} />
                 </button>
                 <button
-                  onClick={() =>
-                    baselineContainer.current?.requestFullscreen?.()
-                  }
-                  title="Fullscreen map"
+                  onClick={async () => {
+                    const panel = mapPanel.current;
+                    if (!panel) return;
+                    try {
+                      if (document.fullscreenElement === panel) await document.exitFullscreen();
+                      else if (mapExpanded) setMapExpanded(false);
+                      else if (document.fullscreenEnabled) await panel.requestFullscreen();
+                      else setMapExpanded(true);
+                    } catch {
+                      setMapExpanded(true);
+                    }
+                  }}
+                  title="Toggle fullscreen comparison"
+                  aria-label="Toggle fullscreen comparison"
                 >
                   <Maximize2 size={15} />
                 </button>
@@ -1524,7 +1552,7 @@ export function SpatialWorkbench({
                 />
               </label>
             </div>
-          </main>
+          </section>
 
           <aside className="spatial-inspector" id="spatial-inspector">
             <button

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { workflowAuthConfigured } from "@/lib/workflow-auth";
 import { SiteFooter, SiteHeader } from "../../SiteHeader";
 import { WorkflowOrchestrator } from "../../WorkflowOrchestrator";
 
@@ -13,7 +14,11 @@ export default function Page() {
     <>
       <SiteHeader demoContext />
       <main className="demo-page">
-        <WorkflowOrchestrator voiceGateway={process.env.VERDATRACE_VOICE_URL} voiceRequiresTicket={Boolean(process.env.VERDATRACE_VOICE_TICKET_SECRET)} />
+        <WorkflowOrchestrator
+          customRunsConfigured={workflowAuthConfigured()}
+          voiceGateway={process.env.VERDATRACE_VOICE_URL}
+          voiceRequiresTicket={Boolean(process.env.VERDATRACE_VOICE_TICKET_SECRET)}
+        />
       </main>
       <SiteFooter />
     </>

@@ -1,10 +1,14 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
+
+const sandurLocation: [number, number] = [76.55, 15.08];
+const streetMap = "https://www.openstreetmap.org/?mlat=15.08&mlon=76.55#map=10/15.08/76.55";
 
 export function CaseMap() {
   const mapContainer = useRef<HTMLDivElement | null>(null);
+  const [status, setStatus] = useState<"loading" | "ready" | "unavailable">("loading");
 
   useEffect(() => {
     if (!mapContainer.current) return;
@@ -13,26 +17,27 @@ export function CaseMap() {
     // Serve MapLibre's version-matched module worker from the public bundle.
     maplibregl.setWorkerUrl("/maplibre-gl-worker.mjs");
 
-    const map = new maplibregl.Map({
-      container: mapContainer.current,
-      center: [76.55, 15.08],
-      zoom: 8.7,
-      attributionControl: false,
-      style: {
-        version: 8,
-        sources: {
-          carto: {
-            type: "raster",
-            tiles: [
-              "https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}@2x.png",
-            ],
-            tileSize: 256,
-            attribution:
-              "&copy; OpenStreetMap contributors &copy; CARTO",
-          },
-        },
-        layers: [{ id: "carto", type: "raster", source: "carto" }],
-      },
+    let map: maplibregl.Map;
+    try {
+      map = new maplibregl.Map({
+        container: mapContainer.current,
+        center: sandurLocation,
+        zoom: 8.7,
+        scrollZoom: false,
+        attributionControl: false,
+        style: "https://tiles.openfreemap.org/styles/positron",
+      });
+    } catch {
+      const fallback = window.setTimeout(() => setStatus("unavailable"), 0);
+      return () => window.clearTimeout(fallback);
+    }
+
+    const timeout = window.setTimeout(() => setStatus("unavailable"), 12000);
+    map.on("sourcedata", (event) => {
+      if (event.sourceId === "openmaptiles" && event.tile?.state === "loaded") {
+        window.clearTimeout(timeout);
+        setStatus("ready");
+      }
     });
 
     map.addControl(
@@ -48,7 +53,7 @@ export function CaseMap() {
     marker.className = "case-map-marker";
     marker.setAttribute("aria-label", "Approximate Sandur project location");
     new maplibregl.Marker({ element: marker })
-      .setLngLat([76.55, 15.08])
+      .setLngLat(sandurLocation)
       .setPopup(
         new maplibregl.Popup({ offset: 18 }).setHTML(
           "<strong>Sandur, Ballari district</strong><br/><span>Approximate documented location — not a parcel boundary.</span>",
@@ -56,20 +61,35 @@ export function CaseMap() {
       )
       .addTo(map);
 
-    return () => map.remove();
+    return () => {
+      window.clearTimeout(timeout);
+      map.remove();
+    };
   }, []);
 
   return (
-    <div className="map-shell">
-      <div ref={mapContainer} className="case-map" aria-label="Project location map" />
-      <div className="map-disclaimer">
-        <span className="map-dot" />
-        Approximate location only
+    <div className="case-map-section">
+      <div className="map-shell">
+        <div ref={mapContainer} className="case-map" aria-label="Project location map" inert={status !== "ready"} />
+        {status === "ready" ? (
+          <div className="map-disclaimer">
+            <span className="map-dot" />
+            Approximate location only
+          </div>
+        ) : (
+          <div className="case-map-status" role="status">
+            <strong>Sandur, Ballari district</strong>
+            <span>{status === "loading" ? "Loading basemap…" : "Interactive basemap unavailable."}</span>
+          </div>
+        )}
       </div>
       <div className="geometry-gap">
-        <span>Geometry gap</span>
-        Amended 9.54 ha parcel polygon is not available in the review set.
+        <strong>Parcel geometry missing</strong>
+        <span>The amended 9.54 ha boundary is missing from the review set.</span>
       </div>
+      <a className="case-map-external" href={streetMap} target="_blank" rel="noopener">
+        View approximate location on OpenStreetMap <span className="sr-only">(opens in a new tab)</span>
+      </a>
     </div>
   );
 }

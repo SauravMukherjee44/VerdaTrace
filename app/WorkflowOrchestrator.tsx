@@ -9,6 +9,7 @@ import {
   ChevronDown,
   ChevronUp,
   CircleAlert,
+  CircleHelp,
   CloudUpload,
   FileCheck2,
   FileText,
@@ -20,7 +21,6 @@ import {
   LockKeyhole,
   Mail,
   MapPinned,
-  MoreHorizontal,
   Network,
   Pause,
   Play,
@@ -69,7 +69,6 @@ type Connection = {
   displayName: string;
 };
 
-const TOUR_KEY = "verdatrace.workflow-tour.v1";
 const WORKSPACE_STORAGE_KEY = "verdatrace.demo.workspace.v3";
 const REPLAY_DELAY_MS = 720;
 const MAX_FILES = 10;
@@ -202,7 +201,8 @@ async function uploadWorkflowFile(
 export function WorkflowOrchestrator({
   voiceGateway,
   voiceRequiresTicket,
-}: { voiceGateway?: string; voiceRequiresTicket?: boolean }) {
+  customRunsConfigured,
+}: { voiceGateway?: string; voiceRequiresTicket?: boolean; customRunsConfigured: boolean }) {
   const [selectedTemplateId, setSelectedTemplateId] = useState(
     "complete-project-review",
   );
@@ -218,7 +218,7 @@ export function WorkflowOrchestrator({
   const [replayPaused, setReplayPaused] = useState(false);
   const [session, setSession] = useState<PilotSession>({
     authenticated: false,
-    configured: false,
+    configured: customRunsConfigured,
     displayName: "Demo reviewer",
   });
   const [recentRuns, setRecentRuns] = useState<WorkflowRun[]>([
@@ -270,7 +270,7 @@ export function WorkflowOrchestrator({
   }, [replayIndex, selectedRun.steps]);
 
   const completionPercent = Math.round(
-    (selectedRun.steps.filter((step) =>
+    (displayedSteps.filter((step) =>
       ["completed", "skipped"].includes(step.status),
     ).length /
       selectedRun.steps.length) *
@@ -379,32 +379,8 @@ export function WorkflowOrchestrator({
     };
   }, [replayIndex, replayPaused, selectedRun.steps.length]);
 
-  useEffect(() => {
-    let seen = false;
-    try {
-      seen = Boolean(window.localStorage.getItem(TOUR_KEY));
-    } catch {
-      seen = false;
-    }
-    if (seen) return;
-
-    const section = document.querySelector("#workflow-orchestrator");
-    if (!section) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry?.isIntersecting) return;
-        tourTimer.current = window.setTimeout(() => {
-          setTourIndex(0);
-          observer.disconnect();
-        }, 2600);
-      },
-      { threshold: 0.18 },
-    );
-    observer.observe(section);
-    return () => {
-      observer.disconnect();
-      if (tourTimer.current !== null) window.clearTimeout(tourTimer.current);
-    };
+  useEffect(() => () => {
+    if (tourTimer.current !== null) window.clearTimeout(tourTimer.current);
   }, []);
 
   useEffect(() => {
@@ -513,13 +489,8 @@ export function WorkflowOrchestrator({
   const startRun = async (event: FormEvent) => {
     event.preventDefault();
     setRunError("");
+    if (!session.configured) return;
     if (!session.authenticated) {
-      if (!session.configured) {
-        setRunError(
-          "Custom durable workflows are not configured in this local runtime. Explore or replay the recorded sample.",
-        );
-        return;
-      }
       window.location.assign(`/api/workflow-auth/google?returnTo=${encodeURIComponent("/demo/workflows")}`);
       return;
     }
@@ -559,6 +530,11 @@ export function WorkflowOrchestrator({
     } finally {
       setStarting(false);
     }
+  };
+
+  const playRecordedRun = () => {
+    setReplayIndex(0);
+    setReplayPaused(false);
   };
 
   const decideRun = async (decision: "approve" | "reject") => {
@@ -604,30 +580,20 @@ export function WorkflowOrchestrator({
   };
 
   const advanceTour = () => {
-    if (tourIndex === null) return;
+    if (tourIndex === null || tourWaiting) return;
     setTourWaiting(true);
-    window.setTimeout(() => {
-      if (tourIndex >= tourSteps.length - 1) {
-        setTourIndex(null);
-        try {
-          window.localStorage.setItem(TOUR_KEY, "completed");
-        } catch {
-          // Tour completion remains in memory.
-        }
-      } else {
-        setTourIndex((current) => (current === null ? null : current + 1));
-      }
+    tourTimer.current = window.setTimeout(() => {
+      tourTimer.current = null;
+      setTourIndex(tourIndex >= tourSteps.length - 1 ? null : tourIndex + 1);
       setTourWaiting(false);
     }, 4600);
   };
 
   const dismissTour = () => {
+    if (tourTimer.current !== null) window.clearTimeout(tourTimer.current);
+    tourTimer.current = null;
     setTourIndex(null);
-    try {
-      window.localStorage.setItem(TOUR_KEY, "skipped");
-    } catch {
-      // Tour dismissal remains in memory.
-    }
+    setTourWaiting(false);
   };
 
   const actOnWorkflow: WorkspaceVoiceAction = (name, args) => {
@@ -692,7 +658,7 @@ export function WorkflowOrchestrator({
           <div className="workflow-titlebar-status">
             <span className="is-recorded"><i /> Recorded sample</span>
             <span>{completionPercent}% complete</span>
-            <button aria-label="More workflow actions"><MoreHorizontal size={17} /></button>
+            <button type="button" aria-label="Start guided workflow tour" title="Start guided workflow tour" disabled={tourIndex !== null} onClick={() => setTourIndex(0)}><CircleHelp size={17} /></button>
           </div>
         </header>
         <VoiceReview gateway={voiceGateway} product="workflow" onWorkspaceAction={actOnWorkflow} requiresTicket={voiceRequiresTicket} />
@@ -761,24 +727,20 @@ export function WorkflowOrchestrator({
                 <span data-provider="drive"><i><FolderUp size={14} /></i><b>Drive</b><em>{connections.find((item) => item.provider === "drive")?.status ?? "Off"}</em></span>
                 <span data-provider="webhook"><i><Webhook size={14} /></i><b>Webhook</b><em>{connections.find((item) => item.provider === "webhook")?.status ?? "Off"}</em></span>
               </div>
-              <div className="workflow-connection-actions">
+              {session.configured ? <div className="workflow-connection-actions">
                 {(["gmail", "drive"] as const).map((provider) => (
                   <button
                     key={provider}
                     onClick={() => {
-                      if (!session.configured) {
-                        setRunError("Google connections are unavailable in this local runtime.");
-                        return;
-                      }
                       window.location.assign(session.authenticated
-                        ? `/api/workflow-integrations/${provider}/connect?returnTo=%2Fdemo%23workflow-orchestrator`
-                        : "/api/workflow-auth/google?returnTo=%2Fdemo%23workflow-orchestrator");
+                        ? `/api/workflow-integrations/${provider}/connect?returnTo=%2Fdemo%2Fworkflows`
+                        : "/api/workflow-auth/google?returnTo=%2Fdemo%2Fworkflows");
                     }}
                   >
                     <Unplug size={12} /> <span>{connections.some((item) => item.provider === provider && item.status === "connected") ? "Reconnect" : "Connect"} {provider}</span>
                   </button>
                 ))}
-              </div>
+              </div> : <p className="workflow-demo-availability">Connections are available in configured workspaces.</p>}
             </section>
 
             <div className="workflow-quota-card">
@@ -787,7 +749,7 @@ export function WorkflowOrchestrator({
             </div>
           </aside>
 
-          <main className="workflow-main" data-workflow-tour="timeline">
+          <section className="workflow-main" aria-label="Workflow timeline" data-workflow-tour="timeline">
             <header className="workflow-run-header">
               <div>
                 <span>{selectedRun.source === "recorded_sample" ? "Recorded sample run" : "User workflow"}</span>
@@ -798,10 +760,7 @@ export function WorkflowOrchestrator({
                 {replayIndex === null ? (
                   <button
                     className="workflow-replay"
-                    onClick={() => {
-                      setReplayIndex(0);
-                      setReplayPaused(false);
-                    }}
+                    onClick={playRecordedRun}
                   >
                     <Play size={14} /> Replay recorded run
                   </button>
@@ -877,7 +836,7 @@ export function WorkflowOrchestrator({
                 );
               })}
             </ol>
-          </main>
+          </section>
 
           <aside className="workflow-inspector" data-workflow-tour="inspector">
             {selectedStep && (
@@ -1072,7 +1031,7 @@ export function WorkflowOrchestrator({
           )}
 
           <div className="workflow-composer-row">
-            <label className="workflow-attach-button">
+            {session.configured && <label className="workflow-attach-button">
               <UploadCloud size={17} />
               <span>Attach evidence</span>
               <input
@@ -1081,7 +1040,7 @@ export function WorkflowOrchestrator({
                 accept=".pdf,.doc,.docx,.rtf,.txt,.csv,.json,.md,.png,.jpg,.jpeg,.webp,.tif,.tiff,.geojson,.kml"
                 onChange={handleFiles}
               />
-            </label>
+            </label>}
             <textarea
               value={instruction}
               onChange={(event) => setInstruction(event.target.value)}
@@ -1089,15 +1048,29 @@ export function WorkflowOrchestrator({
               rows={2}
               maxLength={2000}
             />
-            <button className="workflow-run-button" disabled={starting || !instruction.trim()}>
+            {session.configured ? <button type="submit" className="workflow-run-button" disabled={starting || !instruction.trim()}>
               {starting ? <RefreshCw className="spin" size={16} /> : <Sparkles size={16} />}
               <span>
                 <strong>{session.authenticated ? "Review and run" : "Sign in to run"}</strong>
                 <small>{session.authenticated ? "Human gates remain active" : "Recorded sample stays available"}</small>
               </span>
               <ArrowRight size={15} />
-            </button>
+            </button> : (
+              <button
+                type="button"
+                className="workflow-run-button"
+                onClick={() => {
+                  playRecordedRun();
+                  document.querySelector(".workflow-run-header")?.scrollIntoView({ block: "start" });
+                }}
+              >
+                <Play size={16} />
+                <span><strong>Play the sample</strong><small>Recorded workflow</small></span>
+                <ArrowRight size={15} />
+              </button>
+            )}
           </div>
+          {!session.configured && <p className="workflow-demo-availability">You can edit this draft and replay the sample. Custom runs require a configured workspace.</p>}
           {runError && <div className="workflow-run-error" role="alert"><CircleAlert size={14} /> {runError}</div>}
         </form>
       </div>

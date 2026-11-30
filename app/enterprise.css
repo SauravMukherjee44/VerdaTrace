@@ -8689,12 +8689,12 @@
   text-transform: uppercase;
 }
 
-.demo-project-switcher button {
+.demo-project-current {
   width: 100%;
   min-height: 66px;
   padding: 9px;
   display: grid;
-  grid-template-columns: 36px 1fr auto;
+  grid-template-columns: 36px minmax(0, 1fr);
   align-items: center;
   gap: 8px;
   text-align: left;

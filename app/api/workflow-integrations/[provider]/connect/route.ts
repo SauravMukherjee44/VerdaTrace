@@ -13,7 +13,7 @@ const scopes = {
 
 export async function GET(request: Request, context: { params: Promise<{ provider: string }> }) {
   const identity = await readWorkflowIdentity(request);
-  if (!identity) return NextResponse.redirect(new URL("/api/workflow-auth/google?returnTo=%2Fdemo%23workflow-orchestrator", request.url));
+  if (!identity) return NextResponse.redirect(new URL("/api/workflow-auth/google?returnTo=%2Fdemo%2Fworkflows", request.url));
   const { provider } = await context.params;
   if (!(provider in scopes)) return NextResponse.json({ error: "Choose Gmail or Drive." }, { status: 400 });
   if (!workflowAuthConfigured()) return NextResponse.json({ error: "Google integrations are not configured in this environment." }, { status: 503 });

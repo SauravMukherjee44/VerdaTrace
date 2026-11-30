@@ -8,7 +8,6 @@ import {
   Building2,
   Check,
   CheckCircle2,
-  ChevronDown,
   CircleAlert,
   ClipboardCheck,
   Clock3,
@@ -145,8 +144,6 @@ type VoiceRecognition = {
 type VoiceRecognitionConstructor = new () => VoiceRecognition;
 
 const DEMO_STORAGE_KEY = "verdatrace.demo.workspace.v1";
-const WORKSPACE_TOUR_KEY = "verdatrace.demo.navigation-tour.v1";
-const WORKSPACE_TOUR_ENTRY_DELAY_MS = 2600;
 const WORKSPACE_TOUR_REVIEW_MS = 4600;
 const DEFAULT_CHAT_MESSAGE: ChatMessage = {
   role: "assistant",
@@ -562,14 +559,6 @@ export function CanopyApp({
     }
   };
 
-  const storeTourState = (state: "completed" | "skipped") => {
-    try {
-      window.localStorage.setItem(WORKSPACE_TOUR_KEY, state);
-    } catch {
-      // The tour still works in memory when browser storage is unavailable.
-    }
-  };
-
   const startWorkspaceTour = () => {
     clearTourAdvanceTimer();
     setTourComplete(false);
@@ -583,7 +572,6 @@ export function CanopyApp({
     setTourActive(false);
     setTourWaiting(false);
     setTourComplete(false);
-    storeTourState("skipped");
   };
 
   const recordAgentEvent = (event: AgentRunEvent) => {
@@ -632,7 +620,6 @@ export function CanopyApp({
       setTourActive(false);
       setTourWaiting(false);
       setTourComplete(true);
-      storeTourState("completed");
     }, WORKSPACE_TOUR_REVIEW_MS);
   };
 
@@ -661,45 +648,6 @@ export function CanopyApp({
     return () => {
       window.cancelAnimationFrame(restoreFrame);
       window.removeEventListener("popstate", restoreTab);
-    };
-  }, []);
-
-  useEffect(() => {
-    let alreadySeen = false;
-    try {
-      alreadySeen = Boolean(window.localStorage.getItem(WORKSPACE_TOUR_KEY));
-    } catch {
-      alreadySeen = false;
-    }
-    if (alreadySeen) return;
-
-    const workspace = document.querySelector(".demo-case-window");
-    if (!workspace) return;
-    let entryTimer: number | null = null;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry?.isIntersecting) {
-          if (entryTimer !== null) {
-            window.clearTimeout(entryTimer);
-            entryTimer = null;
-          }
-          return;
-        }
-        if (entryTimer !== null) return;
-        entryTimer = window.setTimeout(() => {
-          setTourStep(0);
-          setTourWaiting(false);
-          setTourActive(true);
-          observer.disconnect();
-          entryTimer = null;
-        }, WORKSPACE_TOUR_ENTRY_DELAY_MS);
-      },
-      { threshold: 0.18 },
-    );
-    observer.observe(workspace);
-    return () => {
-      observer.disconnect();
-      if (entryTimer !== null) window.clearTimeout(entryTimer);
     };
   }, []);
 
@@ -1344,7 +1292,7 @@ export function CanopyApp({
         <div className="demo-mac-window demo-case-window">
           <MacWindowBar
             product="VerdaTrace · Case Intelligence"
-            path="verdatrace.app/demo/case-intelligence"
+            path="verdatrace.com/demo/case-intelligence"
             status="Live workspace"
             onUpload={() => setUploadOpen(true)}
             onExport={() => void exportReport()}
@@ -1356,14 +1304,13 @@ export function CanopyApp({
           <aside className="demo-sidebar">
             <div className="demo-project-switcher">
               <span>Active project</span>
-              <button>
+              <div className="demo-project-current">
                 <span className="project-avatar">ZG</span>
                 <span>
                   <strong>Zeenath approach road</strong>
                   <small>9.40 ha diversion · public record</small>
                 </span>
-                <ChevronDown size={14} />
-              </button>
+              </div>
             </div>
             <nav aria-label="Case workspace sections">
               <button
@@ -2191,7 +2138,7 @@ function DynamicWorldScreen({
       <div className="demo-mac-window demo-spatial-window">
         <MacWindowBar
           product="VerdaTrace · Spatial Evidence"
-          path="verdatrace.app/demo/spatial-intelligence"
+          path="verdatrace.com/demo/spatial-evidence"
           status="Live analysis"
           onUpload={onUpload}
           onExport={onExport}
@@ -3254,19 +3201,8 @@ function OverviewTab({
               <span>Spatial evidence</span>
               <h4>Documented project location</h4>
             </div>
-            <span className="map-ready">
-              <i /> Map active
-            </span>
           </div>
           <CaseMap />
-          <div className="map-signal-row">
-            <span>
-              <MapPin size={13} /> Approximate point
-            </span>
-            <span>
-              <Layers3 size={13} /> Parcel geometry missing
-            </span>
-          </div>
         </section>
       </div>
       <section className="panel amendment-panel demo-amendment-panel">
