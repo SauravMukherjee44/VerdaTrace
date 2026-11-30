@@ -26,7 +26,7 @@ const products = [
   {
     title: "Workflow Orchestrator",
     description: "Walk through a recorded case review, open individual steps, and see where people approve decisions.",
-    image: "/media/products/workflow-orchestrator.jpg",
+    image: "/media/products/workflow-orchestrator-preview.webp",
     path: "/demo/workflows",
   },
 ] as const;

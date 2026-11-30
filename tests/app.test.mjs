@@ -227,7 +227,11 @@ test("renders the research and contact surfaces", async () => {
   assert.match(researchHtml, /Evidence should survive/);
   assert.match(researchHtml, /cc-research-scene/);
   assert.match(researchHtml, /hf_20260613_180732/);
-  assert.match(researchHtml, /research chapters/);
+  assert.match(researchHtml, /Impact in India/);
+  assert.match(researchHtml, /6,188/);
+  assert.match(researchHtml, /92,062\.85 ha/);
+  assert.match(researchHtml, /9 of 16 cases/);
+  assert.match(researchHtml, /Prototype evidence and pilot measures/);
   assert.doesNotMatch(researchHtml, /cc-research-hero-banner/);
   assert.match(researchHtml, /Case Intelligence method/);
   assert.doesNotMatch(researchHtml, /Gemini/i);

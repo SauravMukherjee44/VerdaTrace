@@ -283,9 +283,9 @@ export function MarketingHome() {
               </span>
             </div>
             <ProductCardImage
-              src="/media/products/workflow-orchestrator.jpg"
-              alt="VerdaTrace Workflow Orchestrator showing controlled templates, a measured thirteen-step project review timeline, human approval, provenance, and a multimodal command composer."
-              label="Recorded complete workflow"
+              src="/media/products/workflow-orchestrator-preview.webp"
+              alt="Illustration of a VerdaTrace workflow from document intake and spatial evidence through human review to a report."
+              label="Workflow preview"
               signal="13 controlled steps"
               actionHref="/demo/workflows"
               actionLabel="Open Workflow Orchestrator"

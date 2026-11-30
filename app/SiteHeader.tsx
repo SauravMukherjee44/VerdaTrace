@@ -135,7 +135,6 @@ export function SiteHeader({
 
         <nav className="cc-nav" aria-label="Primary navigation">
           <a href="/#products">Products</a>
-          <a href="/demo/workflows">Orchestrator</a>
           <a href="/#governance">Governance</a>
           <a href="/research">Research</a>
           <a href="/contact">Contact</a>
@@ -274,12 +273,6 @@ export function SiteHeader({
           <nav className="cc-mobile-nav" aria-label="Mobile navigation">
             <a href="/#products" onClick={() => setMobileOpen(false)}>
               Products
-            </a>
-            <a
-              href="/demo/workflows"
-              onClick={() => setMobileOpen(false)}
-            >
-              Workflow Orchestrator
             </a>
             <a href="/#governance" onClick={() => setMobileOpen(false)}>
               Governance

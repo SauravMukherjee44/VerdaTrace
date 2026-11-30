@@ -29,8 +29,15 @@ import { ResearchHeroScene } from "./ResearchHeroScene";
 export const metadata: Metadata = {
   title: "Research — VerdaTrace",
   description:
-    "Methodology, public case evidence, validation design, limitations, and geospatial intelligence architecture for VerdaTrace.",
+    "Indian forest-clearance data, public audit findings, and evidence from VerdaTrace’s environmental review prototype.",
 };
+
+const parliamentReplyUrl =
+  "https://sansad.in/getFile/annex/270/AU697_IbWLQI.pdf?source=pqars";
+const auditChapterUrl =
+  "https://cag.gov.in/uploads/download_audit_report/2024/Chapter---3-Proposals-for-Forest-Diversion-under-FCA-068ad54eed84255.56254901.pdf";
+const environmentMinistryReportUrl =
+  "https://moef.gov.in/uploads/pdf-uploads/Nitin_Rev_4.pdf";
 
 const ontology = [
   ["Actor", "Who is responsible for the action or evidence"],
@@ -71,13 +78,13 @@ export default function ResearchPage() {
             <br /> every <em>change.</em>
           </h1>
           <p>
-            A public research room for obligation ontology, amendment logic,
-            evidence evaluation, and geospatial intelligence—built around
-            claims that can be inspected.
+            See where Indian environmental reviews lose time, how VerdaTrace
+            links approvals to evidence, and what we have measured in the
+            prototype so far.
           </p>
           <div className="cc-research-hero-actions">
-            <a href="#method">
-              Explore the method <ArrowRight size={15} />
+            <a href="#problem">
+              See the evidence from India <ArrowRight size={15} />
             </a>
             <Link href="/demo">
               Inspect the public case <ArrowUpRight size={15} />
@@ -88,15 +95,15 @@ export default function ResearchPage() {
             <div>
               <strong>Research position</strong>
               <span>
-                Missing evidence is a workflow state—not a legal conclusion.
+                Missing evidence triggers a request for verification.
               </span>
             </div>
           </div>
         </div>
         <div className="cc-research-hero-metrics" aria-label="Research signals">
           <div>
-            <strong>07</strong>
-            <span>research chapters</span>
+            <strong>6,188</strong>
+            <span>forest-diversion proposals granted prior approval, FY 2020–21 to 2024–25</span>
           </div>
           <div>
             <strong>{benchmark.totalLabels}</strong>
@@ -114,7 +121,7 @@ export default function ResearchPage() {
       </section>
 
       <nav className="cc-research-index" aria-label="Research contents">
-        <a href="#problem">01 · Problem</a>
+        <a href="#problem">01 · Impact in India</a>
         <a href="#ontology">02 · Ontology</a>
         <a href="#method">03 · Case Intelligence</a>
         <a href="#case">04 · Public case</a>
@@ -126,37 +133,77 @@ export default function ResearchPage() {
       <section className="cc-research-section" id="problem">
         <div className="cc-research-number">01</div>
         <div className="cc-research-copy">
-          <span className="cc-overline">Problem statement</span>
-          <h2>The obligation lifecycle is structurally fragmented.</h2>
+          <span className="cc-overline">Impact in India</span>
+          <h2>Forest clearance starts years of evidence review.</h2>
           <p className="lead">
-            Environmental commitments begin as prose, change through later
-            approvals, and are verified through heterogeneous evidence. Most
-            workflows preserve the documents but not the relationships among
-            duties, revisions, evidence, geography, and decisions.
+            Approvals set conditions for specific projects and parcels. When
+            those conditions change, forest officers, environmental consultants,
+            and infrastructure teams have to reconcile the approval, later
+            amendments, parcel files, and field records before deciding what
+            to inspect.
           </p>
+          <div className="cc-research-claims cc-research-india-stats">
+            <article>
+              <strong>6,188</strong>
+              <h3>Proposals granted prior approval</h3>
+              <p>India-wide forest diversion for non-forestry use, FY 2020–21 to 2024–25.</p>
+              <a href={parliamentReplyUrl} target="_blank" rel="noreferrer">
+                Rajya Sabha reply No. 697 <ArrowUpRight size={14} />
+              </a>
+            </article>
+            <article>
+              <strong>92,062.85 ha</strong>
+              <h3>Forest land covered</h3>
+              <p>Total area in those same approvals, as reported by the Ministry in February 2026.</p>
+              <a href={parliamentReplyUrl} target="_blank" rel="noreferrer">
+                Parliamentary data <ArrowUpRight size={14} />
+              </a>
+            </article>
+            <article>
+              <strong>9 of 16 cases</strong>
+              <h3>Plantation maps showed the wrong state</h3>
+              <p>In a Himachal Pradesh audit sample, CAG found uploaded map files that placed compensatory planting sites in other states.</p>
+              <a href={auditChapterUrl} target="_blank" rel="noreferrer">
+                CAG performance audit, chapter 3 <ArrowUpRight size={14} />
+              </a>
+            </article>
+          </div>
+          <p className="cc-research-impact-context">
+            PARIVESH 2.0 is the government platform for clearance and compliance
+            monitoring. VerdaTrace works from copies of the evidence reviewers
+            can access and gives them a source-linked record of what applies,
+            what is missing, and who should follow up.
+            <a href={environmentMinistryReportUrl} target="_blank" rel="noreferrer">
+              MoEFCC Annual Report 2025–26 <ArrowUpRight size={14} />
+            </a>
+          </p>
+          <h3 className="cc-research-impact-heading">How VerdaTrace helps reviewers</h3>
           <div className="cc-research-claims">
             <article>
               <FileSearch size={20} />
-              <h3>Document problem</h3>
+              <h3>Find the condition in force</h3>
               <p>
-                Conditions mix action, location, quantity, timing, and
-                responsibility in long-form text and annexures.
+                Extract duties with page and clause citations. Link an
+                amendment to the condition it replaces so reviewers can
+                verify the change in the source.
               </p>
             </article>
             <article>
               <GitCompareArrows size={20} />
-              <h3>Temporal problem</h3>
+              <h3>Resolve parcel evidence gaps</h3>
               <p>
-                Later amendments may replace only one condition while preserving
-                the remainder of the earlier approval.
+                Validate supplied geometry before comparing annual land cover.
+                Flag missing boundaries and surface image coverage and
+                confidence so the team knows what to verify in the field.
               </p>
             </article>
             <article>
               <Layers3 size={20} />
-              <h3>Evidence problem</h3>
+              <h3>Hand over the next action</h3>
               <p>
-                Proof exists in maps, notifications, reports, photos, and field
-                observations with uneven integrity metadata.
+                Turn a gap into a GIS request or inspection task. Keep the
+                evidence and reviewer’s decision together for the next person
+                who opens the case.
               </p>
             </article>
           </div>
@@ -339,6 +386,37 @@ export default function ResearchPage() {
           <div className="cc-validation-note">
             <AlertTriangle size={18} />
             <p>{benchmark.note}</p>
+          </div>
+          <h3 className="cc-research-impact-heading">Prototype evidence and pilot measures</h3>
+          <div className="cc-research-claims">
+            <article>
+              <MapPinned size={20} />
+              <h3>Live map processing</h3>
+              <p>
+                A live Earth Engine run processed 77 scenes across 2021 and
+                2025 and returned nine land-cover classes for the synthetic
+                demo boundary.
+              </p>
+            </article>
+            <article>
+              <ShieldCheck size={20} />
+              <h3>Workflow execution</h3>
+              <p>
+                A seven-step inspection workflow completed in the production
+                demo with separate human approvals for the workspace and
+                the report.
+              </p>
+            </article>
+            <article>
+              <Sigma size={20} />
+              <h3>Reviewer time and accuracy</h3>
+              <p>
+                Time savings across real cases are still unmeasured. A paired
+                pilot would compare manual and assisted reviews of the same
+                files, tracking active reviewer time, citation accuracy, and
+                missed evidence gaps.
+              </p>
+            </article>
           </div>
         </div>
       </section>

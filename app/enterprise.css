@@ -7090,6 +7090,81 @@
   line-height: 1.7;
 }
 
+.cc-research-india-stats,
+.cc-research-impact-heading + .cc-research-claims {
+  margin-top: 22px;
+}
+
+.cc-research-india-stats article {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-height: 0;
+}
+
+.cc-research-india-stats strong {
+  color: #16543f;
+  font: 400 clamp(2rem, 3.6vw, 3rem) / 1 var(--font-instrument-serif), Georgia, serif;
+  letter-spacing: -0.025em;
+}
+
+.cc-research-india-stats h3 {
+  margin: 12px 0 8px;
+  font-size: 18px;
+}
+
+.cc-research-india-stats p,
+.cc-research-impact-heading + .cc-research-claims p {
+  font-size: 14px;
+}
+
+.cc-research-india-stats a,
+.cc-research-impact-context a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #205f48;
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.cc-research-india-stats a {
+  margin-top: auto;
+  padding-top: 14px;
+}
+
+.cc-research-copy > .cc-research-impact-context {
+  max-width: 880px;
+  margin: 22px 0 0;
+  color: #536c61;
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.cc-research-impact-context a {
+  display: flex;
+  width: fit-content;
+  margin-top: 8px;
+}
+
+.cc-research-copy > .cc-research-impact-heading {
+  margin: 44px 0 0;
+  font-family: var(--font-geist-sans), Inter, sans-serif;
+  font-size: clamp(23px, 2.8vw, 34px);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+}
+
+.cc-research-impact-heading + .cc-research-claims article {
+  min-height: 0;
+}
+
+.cc-research-impact-heading + .cc-research-claims h3 {
+  margin-top: 18px;
+}
+
 .cc-ontology-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
