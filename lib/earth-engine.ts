@@ -8,6 +8,7 @@ import {
   type SpatialClassId,
 } from "@/lib/spatial";
 import { createSpatialTileToken } from "@/lib/spatial-tiles";
+import { EARTH_METHOD, earthParcel, type EarthResult } from "@/lib/earth-intelligence";
 
 type EarthEngineRuntimeEnv = {
   EARTH_ENGINE_PROJECT_ID?: string;
@@ -461,22 +462,20 @@ async function mapLayer(
     secret: string;
   },
 ) {
-  const descriptor = await getMap(image);
-  const token = await createSpatialTileToken(
-    {
-      urlTemplate: descriptor.urlFormat,
-      expiresAt: options.expiresAt,
-    },
-    options.secret,
-  );
   return {
     id: options.id,
     label: options.label,
-    tileUrl: `/api/spatial/tiles/${token}/{z}/{x}/{y}`,
+    tileUrl: await signedEarthTileUrl(image, options.expiresAt, options.secret),
     opacity: options.opacity,
     kind: options.kind,
     year: options.year,
   };
+}
+
+async function signedEarthTileUrl(image: any, expiresAt: number, secret: string) {
+  const descriptor = await getMap(image);
+  const token = await createSpatialTileToken({ urlTemplate: descriptor.urlFormat, expiresAt }, secret);
+  return `/api/spatial/tiles/${token}/{z}/{x}/{y}`;
 }
 
 export async function analyzeWithEarthEngine(
@@ -637,5 +636,148 @@ export async function analyzeWithEarthEngine(
     evidenceBoundary:
       "Land-cover classifications are review signals, not findings of causation, ecological harm, or legal non-compliance. Confirm geometry provenance and compare the result with field evidence and the governing obligation.",
     processingMs: Date.now() - startedAt,
+  };
+}
+
+function shiftUtcDays(date: Date, days: number) {
+  const copy = new Date(date);
+  copy.setUTCDate(copy.getUTCDate() + days);
+  return copy;
+}
+
+function dateOnly(date: Date) {
+  return date.toISOString().slice(0, 10);
+}
+
+export async function refreshEarthIntelligence(): Promise<EarthResult> {
+  const ee = await ensureEarthEngine();
+  const secret = earthEngineRuntimeEnv().SPATIAL_TILE_SECRET;
+  if (!secret) throw new Error("Spatial tile signing is not configured.");
+  const checkedAt = new Date();
+  const geometry = ee.Geometry(earthParcel.geometry).dissolve(1);
+  const collection = ee.ImageCollection(EARTH_METHOD.collection).filterBounds(geometry);
+  const pixelArea = ee.Image.pixelArea().rename("area");
+  const region = { reducer: ee.Reducer.sum(), geometry, scale: EARTH_METHOD.scale, maxPixels: 1_000_000 };
+  const startUtc = new Date(dateOnly(checkedAt));
+  const recentEnd = shiftUtcDays(startUtc, 1);
+  const recentLookback = shiftUtcDays(recentEnd, -EARTH_METHOD.windowDays);
+
+  async function readScenes(start: Date, end: Date) {
+    const input = collection.filterDate(dateOnly(start), dateOnly(end)).sort("system:time_start", false);
+    return evaluate<{ parcelArea: number; scenes: { id: string; time: number; area: number | null }[] }>(
+      ee.Dictionary({
+        parcelArea: geometry.area(1),
+        scenes: input.toList(80).map((item: any) => {
+          const image = ee.Image(item);
+          return ee.Dictionary({
+            id: image.get("system:index"),
+            time: image.get("system:time_start"),
+            area: pixelArea.updateMask(image.select("label").mask()).reduceRegion(region).get("area"),
+          });
+        }),
+      }),
+    );
+  }
+
+  const recentMetadata = await readScenes(recentLookback, recentEnd);
+  const area = recentMetadata.parcelArea;
+  const cover = (squareMetres: number) => Math.min(100, (squareMetres / area) * 100);
+  const formatScenes = (items: typeof recentMetadata.scenes) => items
+    .filter((scene) => finiteArea(scene.area) > 0)
+    .map((scene) => ({
+      id: scene.id,
+      date: new Date(scene.time).toISOString(),
+      observedPercent: cover(finiteArea(scene.area)),
+    }));
+  const usable = formatScenes(recentMetadata.scenes);
+  const latest = usable.find((scene) => scene.observedPercent >= EARTH_METHOD.latestSceneMinCoverage) ?? null;
+  const empty: EarthResult = {
+    id: crypto.randomUUID(),
+    checkedAt: checkedAt.toISOString(),
+    status: "no_recent_observation",
+    latest,
+    recent: { start: dateOnly(recentLookback), endExclusive: dateOnly(recentEnd), scenes: usable },
+    baseline: null,
+    pairedCoverage: 0,
+    woodyCoverLossHa: null,
+    newBareGroundHa: null,
+    tiles: null,
+    tileExpiresAt: null,
+  };
+  if (!latest) return empty;
+
+  const anchor = new Date(latest.date.slice(0, 10));
+  const currentEnd = shiftUtcDays(anchor, 1);
+  const currentStart = shiftUtcDays(currentEnd, -EARTH_METHOD.windowDays);
+  // Search beyond the initial catalog window if the latest usable acquisition was delayed.
+  const currentMetadata = currentStart < recentLookback ? await readScenes(currentStart, currentEnd) : recentMetadata;
+  const recent = {
+    start: dateOnly(currentStart), endExclusive: dateOnly(currentEnd),
+    scenes: formatScenes(currentMetadata.scenes).filter((scene) => scene.date.slice(0, 10) <= dateOnly(anchor)),
+  };
+
+  const previous = new Date(anchor);
+  previous.setUTCFullYear(previous.getUTCFullYear() - 1);
+  if (previous.getUTCMonth() !== anchor.getUTCMonth()) previous.setUTCDate(0);
+  const baselineEnd = shiftUtcDays(previous, 1);
+  const baselineStart = shiftUtcDays(baselineEnd, -EARTH_METHOD.windowDays);
+  const baselineMetadata = await readScenes(baselineStart, baselineEnd);
+  const baseline = {
+    start: dateOnly(baselineStart), endExclusive: dateOnly(baselineEnd), scenes: formatScenes(baselineMetadata.scenes),
+  };
+
+  const expiresAt = Date.now() + 60 * 60 * 1000;
+  const makeSourceTile = async (id: string) => {
+    const image = ee.Image(`COPERNICUS/S2_HARMONIZED/${id}`)
+      .clip(geometry.buffer(600)).visualize({ bands: ["B4", "B3", "B2"], min: 0, max: 3600, gamma: 1.2 });
+    return signedEarthTileUrl(image, expiresAt, secret);
+  };
+  const bestBaseline = baseline.scenes.find((scene) => scene.observedPercent >= EARTH_METHOD.latestSceneMinCoverage);
+  const insufficient = { ...empty, latest, recent, baseline, status: "insufficient_coverage" as const, tileExpiresAt: new Date(expiresAt).toISOString() };
+  const enoughScenes = (scenes: typeof usable) => new Set(scenes.map((scene) => scene.date.slice(0, 10))).size >= EARTH_METHOD.minObservations;
+  const sourceTiles = () => Promise.all([makeSourceTile(latest.id), bestBaseline ? makeSourceTile(bestBaseline.id) : Promise.resolve(null)]);
+  if (!enoughScenes(recent.scenes) || !enoughScenes(baseline.scenes)) {
+    const [latestTile, baselineTile] = await sourceTiles();
+    return { ...insufficient, tiles: { latest: latestTile, baseline: baselineTile, change: null } };
+  }
+
+  const bands = spatialClassDefinitions.map(({ id }) => id);
+  function classified(period: typeof recent) {
+    const source = collection.filter(ee.Filter.inList("system:index", period.scenes.map(({ id }) => id))).select(bands);
+    const probabilities = source.median();
+    const eligible = source.select("trees").count().gte(EARTH_METHOD.minObservations)
+      .and(probabilities.reduce(ee.Reducer.max()).gte(EARTH_METHOD.confidence));
+    return probabilities.toArray().arrayArgmax().arrayGet([0]).updateMask(eligible);
+  }
+
+  const before = classified(baseline);
+  const now = classified(recent);
+  const paired = before.mask().and(now.mask());
+  const woody = (label: any) => label.eq(bands.indexOf("trees")).or(label.eq(bands.indexOf("shrub_and_scrub")));
+  const woodyLoss = woody(before).and(woody(now).not()).updateMask(paired);
+  const bareIndex = bands.indexOf("bare");
+  const newBare = before.neq(bareIndex).and(now.eq(bareIndex)).updateMask(paired);
+  const [metrics, [latestTile, baselineTile]] = await Promise.all([
+    evaluate<Record<string, number | null>>(ee.Image.cat([
+      pixelArea.updateMask(paired).rename("paired"),
+      pixelArea.updateMask(woodyLoss).rename("woody"),
+      pixelArea.updateMask(newBare).rename("bare"),
+    ]).reduceRegion(region)),
+    sourceTiles(),
+  ]);
+  const pairedCoverage = cover(finiteArea(metrics.paired));
+  if (pairedCoverage < EARTH_METHOD.minCommonCoverage) {
+    return { ...insufficient, pairedCoverage, tiles: { latest: latestTile, baseline: baselineTile, change: null } };
+  }
+  const flags = woodyLoss.add(newBare.multiply(2));
+  const map = flags.updateMask(flags.gt(0)).clip(geometry).visualize({
+    min: 1, max: 3, palette: ["#d83b85", "#f7bc49", "#846cff"], forceRgbOutput: true,
+  });
+  const change = await signedEarthTileUrl(map, expiresAt, secret);
+  return {
+    ...insufficient, status: "measured", pairedCoverage,
+    woodyCoverLossHa: finiteArea(metrics.woody) / 10_000,
+    newBareGroundHa: finiteArea(metrics.bare) / 10_000,
+    tiles: { latest: latestTile, baseline: baselineTile, change },
   };
 }

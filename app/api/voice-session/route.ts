@@ -16,7 +16,7 @@ export async function POST(request: Request) {
   }
   const body = await request.json().catch(() => null);
   const product = body?.product;
-  if (product !== "case" && product !== "spatial" && product !== "workflow") {
+  if (product !== "case" && product !== "spatial" && product !== "workflow" && product !== "earth") {
     return NextResponse.json({ error: "Choose a supported workspace." }, { status: 400 });
   }
   const limit = await checkVoiceRateLimit(request);

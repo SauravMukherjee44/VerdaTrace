@@ -1044,6 +1044,7 @@ export function SpatialWorkbench({
             Inspect real imagery now. Upload verified parcel geometry to run a
             nine-class Dynamic World comparison through Earth Engine.
           </p>
+          <a className="earth-launch-link" href="/demo/earth-intelligence">Open Earth Intelligence <ArrowRight size={16} aria-hidden="true" /></a>
         </div>
         <div className={`spatial-service-state state-${uploadPhase}`}>
           <Activity size={15} />

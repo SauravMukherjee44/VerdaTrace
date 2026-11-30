@@ -10,6 +10,7 @@ import {
   ChevronUp,
   CircleAlert,
   CircleHelp,
+  ClipboardPenLine,
   CloudUpload,
   FileChartColumn,
   FileCheck2,
@@ -57,6 +58,7 @@ import {
 } from "@/lib/workflow";
 import { VoiceReview, type WorkspaceVoiceAction } from "./demo/VoiceReview";
 import { workflowRunLimits } from "@/lib/usage-limits";
+import { EARTH_DRAFT_STORAGE, earthInspectionDraftSchema, earthParcel } from "@/lib/earth-intelligence";
 
 type PilotSession = {
   authenticated: boolean;
@@ -214,6 +216,7 @@ export function WorkflowOrchestrator({
   );
   const [selectedStepId, setSelectedStepId] = useState("spatial");
   const [instruction, setInstruction] = useState(recordedWorkflowRun.instruction);
+  const [earthDraftId, setEarthDraftId] = useState<string>();
   const [files, setFiles] = useState<File[]>([]);
   const [disabledSteps, setDisabledSteps] = useState<Set<string>>(new Set());
   const [stepOrder, setStepOrder] = useState(() => workflowTemplates[0].steps.map((step) => step.id));
@@ -289,16 +292,42 @@ export function WorkflowOrchestrator({
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
-      const requested = new URL(window.location.href).searchParams.get("step");
+      const params = new URL(window.location.href).searchParams;
+      const requested = params.get("step");
       if (
         requested &&
         recordedWorkflowRun.steps.some((step) => step.id === requested)
       ) {
         setSelectedStepId(requested);
       }
+      if (params.get("draft") === "earth") {
+        try {
+          const draft = earthInspectionDraftSchema.safeParse(JSON.parse(sessionStorage.getItem(EARTH_DRAFT_STORAGE) ?? "null"));
+          const template = workflowTemplates.find((item) => item.id === "evidence-to-inspection");
+          if (draft.success && template) {
+            setEarthDraftId(draft.data.evidenceId);
+            setInstruction(draft.data.instruction);
+            setSelectedTemplateId(template.id);
+            setStepOrder(template.steps.map((step) => step.id));
+          } else {
+            setRunError("Open this draft from Earth Intelligence in the same browser tab.");
+          }
+        } catch {
+          setRunError("This browser could not read the Earth Intelligence draft.");
+        }
+      }
     });
     return () => window.cancelAnimationFrame(frame);
   }, []);
+
+  useEffect(() => {
+    if (!earthDraftId || !instruction.trim()) return;
+    try {
+      sessionStorage.setItem(EARTH_DRAFT_STORAGE, JSON.stringify({ evidenceId: earthDraftId, instruction }));
+    } catch {
+      // The editable draft remains available on the page.
+    }
+  }, [earthDraftId, instruction]);
 
   useEffect(() => {
     if (!session.authenticated) return;
@@ -509,7 +538,8 @@ export function WorkflowOrchestrator({
     setRunError("");
     if (!session.configured) return;
     if (!session.authenticated) {
-      window.location.assign(`/api/workflow-auth/google?returnTo=${encodeURIComponent("/demo/workflows")}`);
+      const returnTo = earthDraftId ? "/demo/workflows?draft=earth#workflow-editor" : "/demo/workflows";
+      window.location.assign(`/api/workflow-auth/google?returnTo=${encodeURIComponent(returnTo)}`);
       return;
     }
 
@@ -528,8 +558,8 @@ export function WorkflowOrchestrator({
         },
         body: JSON.stringify({
           templateId: selectedTemplate.id,
-          projectId: "FP/KA/ROAD/7440/2014",
-          projectName: "Zeenath approach road",
+          projectId: earthDraftId ? earthParcel.projectId : recordedWorkflowRun.projectId,
+          projectName: earthDraftId ? earthParcel.projectName : recordedWorkflowRun.projectName,
           instruction,
           disabledStepIds: Array.from(disabledSteps),
           stepOrder,
@@ -986,6 +1016,7 @@ export function WorkflowOrchestrator({
             <h2 id="workflow-editor-heading">Workflow editor</h2>
             <small>{selectedTemplate.steps.length - disabledSteps.size} active steps · {files.length}/{MAX_FILES} files</small>
           </div>
+          {earthDraftId && <p className="workflow-earth-draft"><ClipboardPenLine size={16} /> Earth Intelligence draft · {earthParcel.name}</p>}
 
           {recommendedTemplate.id !== selectedTemplate.id && (
             <div className="workflow-template-recommendation">

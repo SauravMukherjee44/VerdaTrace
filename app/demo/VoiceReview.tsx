@@ -59,7 +59,7 @@ function playAudio(connection: Connection, encoded: string, onPlaybackEnd: () =>
   };
 }
 
-export type ReviewProduct = "case" | "spatial" | "workflow";
+export type ReviewProduct = "case" | "spatial" | "workflow" | "earth";
 export type WorkspaceVoiceAction = (
   name: string,
   args: Record<string, unknown>,
@@ -81,6 +81,14 @@ const products = {
     description: "Talk through the map, land-cover changes, and Earth Engine.",
     guidance: "Ask in Hindi, Hinglish, or English. Voice controls use the boundary and results open in this map.",
     prompts: ["Show land cover in swipe view.", "What changed in this comparison?", "Recompute this comparison with Earth Engine."],
+  },
+  earth: {
+    contextTitle: "Earth Intelligence actions",
+    contextIcon: MapPinned,
+    empty: "Open a source image, show measured changes, or prepare an inspection draft for this parcel.",
+    description: "Ask what changed, inspect a source image, or draft a field inspection.",
+    guidance: "Ask in English, Hindi, or Hinglish. Each answer uses the evidence open in this workspace.",
+    prompts: ["What changed in this parcel?", "Show me the change map.", "Draft a field inspection using this evidence."],
   },
   workflow: {
     contextTitle: "Workflow actions",

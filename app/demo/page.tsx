@@ -45,6 +45,7 @@ export default function DemoPage() {
               <Mic size={16} aria-hidden="true" />
               <span>Voice Review in English, Hindi, and Hinglish</span>
             </div>
+            <a className="earth-launch-link" href="/demo/earth-intelligence">Open Earth Intelligence <ArrowUpRight size={16} aria-hidden="true" /></a>
           </header>
           <div className="product-demos-grid">
             {products.map((product) => (

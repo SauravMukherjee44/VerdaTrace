@@ -1,0 +1,269 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import * as maplibre from "maplibre-gl";
+import { ClipboardPenLine, ExternalLink, Layers3, MapPin, RefreshCw } from "lucide-react";
+import { DYNAMIC_WORLD_ATTRIBUTION } from "@/lib/spatial";
+import { buildEarthInspectionDraft, EARTH_DRAFT_STORAGE, EARTH_METHOD, earthParcel, earthResultSchema, type EarthResult } from "@/lib/earth-intelligence";
+import { VoiceReview, type WorkspaceVoiceAction } from "../VoiceReview";
+
+type View = "latest" | "baseline" | "change";
+const viewLabels: Record<View, string> = { latest: "Latest image", baseline: "Baseline image", change: "Measured change" };
+const positions = earthParcel.geometry.type === "MultiPolygon" ? earthParcel.geometry.coordinates.flat(2) : earthParcel.geometry.coordinates.flat();
+const bounds: maplibre.LngLatBoundsLike = [
+  [Math.min(...positions.map(([lon]) => lon)), Math.min(...positions.map(([, lat]) => lat))],
+  [Math.max(...positions.map(([lon]) => lon)), Math.max(...positions.map(([, lat]) => lat))],
+];
+
+function EarthMap({ result, view }: { result: EarthResult | null; view: View }) {
+  const container = useRef<HTMLDivElement>(null);
+  const instance = useRef<maplibre.Map | null>(null);
+  const [ready, setReady] = useState(false);
+  const [mapWarning, setMapWarning] = useState("");
+  const [expired, setExpired] = useState(false);
+
+  useEffect(() => {
+    if (!container.current) return;
+    maplibre.setWorkerUrl("/maplibre-gl-worker.mjs");
+    let map: maplibre.Map;
+    try {
+      map = new maplibre.Map({
+        container: container.current,
+        bounds,
+        fitBoundsOptions: { padding: 45, maxZoom: 15.5 },
+        style: {
+          version: 8,
+          sources: {
+            basemap: { type: "raster", tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize: 256, maxzoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' },
+          },
+          layers: [{ id: "background", type: "background", paint: { "background-color": "#192b32" } }, { id: "basemap", type: "raster", source: "basemap", paint: { "raster-saturation": -0.6 } }],
+        },
+        scrollZoom: false,
+      });
+    } catch {
+      const frame = requestAnimationFrame(() => setMapWarning("The interactive map is unavailable on this device."));
+      return () => cancelAnimationFrame(frame);
+    }
+    instance.current = map;
+    map.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right");
+    map.on("load", () => {
+      map.addSource("official-parcel", { type: "geojson", data: { type: "Feature", properties: {}, geometry: earthParcel.geometry } });
+      map.addLayer({ id: "parcel-fill", type: "fill", source: "official-parcel", paint: { "fill-color": "#54e2c9", "fill-opacity": 0.06 } });
+      map.addLayer({ id: "parcel-halo", type: "line", source: "official-parcel", paint: { "line-color": "#0b1a24", "line-width": 5 } });
+      map.addLayer({ id: "parcel-outline", type: "line", source: "official-parcel", paint: { "line-color": "#a0fff0", "line-width": 2.5 } });
+      setReady(true);
+    });
+    map.on("error", (event) => {
+      if ("sourceId" in event && (event.sourceId === "scene" || event.sourceId === "change")) setMapWarning("An Earth Engine map layer could not load. Refresh to renew the imagery.");
+    });
+    const timeout = window.setTimeout(() => {
+      if (!map.isStyleLoaded()) setMapWarning("The basemap is taking longer than expected.");
+    }, 12000);
+    return () => { window.clearTimeout(timeout); map.remove(); instance.current = null; };
+  }, []);
+
+  useEffect(() => {
+    if (!result?.tileExpiresAt) return;
+    const timer = window.setTimeout(() => setExpired(true), Math.max(0, Date.parse(result.tileExpiresAt) - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [result?.tileExpiresAt]);
+
+  useEffect(() => {
+    const map = instance.current;
+    if (!map || !ready) return;
+    const expiresAt = result?.tileExpiresAt ? Date.parse(result.tileExpiresAt) : 0;
+    const tiles = expiresAt > Date.now() ? result?.tiles : null;
+    const scene = view === "baseline" ? tiles?.baseline : tiles?.latest;
+    for (const [name, url] of [["scene", scene], ["change", view === "change" ? tiles?.change : null]] as const) {
+      const source = map.getSource<maplibre.RasterTileSource>(name);
+      if (source && url) {
+        source.setTiles([url]);
+      } else if (source) {
+        map.removeLayer(name);
+        map.removeSource(name);
+      } else if (url) {
+        map.addSource(name, { type: "raster", tiles: [url], tileSize: 256, maxzoom: 18, attribution: DYNAMIC_WORLD_ATTRIBUTION });
+        map.addLayer({ id: name, type: "raster", source: name, paint: { "raster-opacity": name === "change" ? 0.85 : 1, "raster-fade-duration": 0 } }, name === "scene" && map.getLayer("change") ? "change" : "parcel-fill");
+      }
+    }
+  }, [ready, result, view, expired]);
+
+  return <div className="earth-map">
+    <div ref={container} className="earth-map-canvas" aria-label="Karnapur parcel and satellite evidence map" />
+    <span className="earth-map-tag"><MapPin size={15} /> Official parcel outline</span>
+    {(mapWarning || expired) && <span className="earth-map-warning" role="status">{expired ? "The map layers have expired. Refresh to reopen them." : mapWarning}</span>}
+    {view === "change" && result?.tiles?.change && !expired && (
+      <div className="earth-map-legend" aria-label="Change map legend">
+        <span><i className="earth-woody" /> Woody-cover decline</span>
+        <span><i className="earth-bare" /> New bare ground</span>
+        <span><i className="earth-overlap" /> Both signals</span>
+      </div>
+    )}
+  </div>;
+}
+
+const day = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "UTC" });
+const checkTime = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
+
+export function EarthIntelligence({ voiceGateway, voiceRequiresTicket }: { voiceGateway?: string; voiceRequiresTicket: boolean }) {
+  const [result, setResult] = useState<EarthResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [view, setView] = useState<View>("latest");
+  const [draft, setDraft] = useState<ReturnType<typeof buildEarthInspectionDraft> | null>(null);
+  const working = useRef(false);
+  const mapPanel = useRef<HTMLElement>(null);
+  const focusMap = () => mapPanel.current?.scrollIntoView({
+    block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+  });
+
+  async function refresh() {
+    if (working.current) return { error: "An Earth Engine refresh is already running." };
+    working.current = true;
+    setBusy(true);
+    setNotice("");
+    try {
+      const response = await fetch("/api/earth-intelligence", { method: "POST" });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error ?? "The refresh could not complete.");
+      const next = earthResultSchema.parse(body);
+      setResult(next);
+      setDraft(null);
+      setView(next.status === "measured" ? "change" : "latest");
+      return { message: next.status === "measured" ? "Earth Engine refresh completed. The change map is open." : "Earth Engine checked the parcel. Coverage is insufficient for a measured change.", ...summarize(next) };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "The refresh could not complete.";
+      setNotice(message);
+      return { error: message };
+    } finally {
+      working.current = false;
+      setBusy(false);
+    }
+  }
+
+  function prepareDraft(focus: "both" | "woody" | "bare" = "both") {
+    if (!result || working.current) return { error: "Wait for the Earth Engine refresh before drafting an inspection." };
+    try {
+      const next = buildEarthInspectionDraft(result, focus);
+      sessionStorage.setItem(EARTH_DRAFT_STORAGE, JSON.stringify(next));
+      setDraft(next);
+      return { message: "Inspection draft prepared. Open the workflow draft to review and edit it.", evidenceId: next.evidenceId };
+    } catch {
+      return { error: "This browser could not save the workflow draft." };
+    }
+  }
+
+  const act: WorkspaceVoiceAction = (name, args) => {
+    switch (name) {
+      case "get_earth_evidence":
+        return result ? summarize(result) : { error: "Refresh this parcel to get live evidence." };
+      case "refresh_earth_evidence": return refresh();
+      case "show_earth_layer": {
+        const layer = args.layer;
+        if (layer !== "latest" && layer !== "baseline" && layer !== "change") return { error: "Choose the latest image, baseline, or change layer." };
+        if (!result?.tiles?.[layer] || !result.tileExpiresAt || Date.parse(result.tileExpiresAt) <= Date.now()) return { error: "This layer is unavailable. Refresh and check the imagery coverage." };
+        setView(layer);
+        focusMap();
+        return { message: `${viewLabels[layer]} is open on the map.` };
+      }
+      case "draft_earth_inspection": return prepareDraft(args.focus === "woody" || args.focus === "bare" ? args.focus : "both");
+      default: return { error: "This action is unavailable here." };
+    }
+  };
+
+  const bestBaseline = result?.baseline?.scenes.find((scene) => scene.observedPercent >= EARTH_METHOD.latestSceneMinCoverage);
+  return (
+    <div className="earth-workspace">
+      <header className="earth-heading">
+        <div>
+          <a href="/demo/spatial-evidence">Spatial Evidence</a>
+          <h1>Earth Intelligence</h1>
+          <p>Check the latest satellite observation, compare the same season, and draft a field inspection.</p>
+        </div>
+        <button className="earth-primary" type="button" onClick={() => void refresh()} disabled={busy}><RefreshCw size={18} className={busy ? "earth-spin" : undefined} />{busy ? "Checking Earth Engine…" : "Refresh live evidence"}</button>
+      </header>
+
+      <VoiceReview gateway={voiceGateway} product="earth" onWorkspaceAction={act} requiresTicket={voiceRequiresTicket} />
+      <div className="earth-grid">
+        <section className="earth-scene" ref={mapPanel} aria-labelledby="earth-map-title">
+          <div className="earth-panel-heading">
+            <div><span><Layers3 size={15} /> Satellite evidence</span><h2 id="earth-map-title">{earthParcel.name}</h2><p>{earthParcel.location}</p></div>
+            <div className="earth-segment" aria-label="Map layers">
+              {(Object.keys(viewLabels) as View[]).map((key) => <button type="button" key={key} aria-pressed={view === key} disabled={!result?.tiles?.[key]} onClick={() => setView(key)}>{viewLabels[key]}</button>)}
+            </div>
+          </div>
+          <EarthMap key={result?.id ?? "boundary"} result={result} view={view} />
+          <div className="earth-scenes-caption">
+            <span>{view === "baseline" && bestBaseline ? `Baseline source scene acquired ${day.format(new Date(bestBaseline.date))}` : result?.latest ? `Latest usable source scene acquired ${day.format(new Date(result.latest.date))}` : "Official boundary shown. Refresh to load satellite imagery."}</span>
+            <a href={earthParcel.boundaryUrl} target="_blank" rel="noopener">Download source KML <ExternalLink size={13} /></a>
+          </div>
+        </section>
+
+        <aside className="earth-inspector" aria-label="Evidence and inspection">
+          <section className="earth-card" aria-labelledby="earth-observations">
+            <h2 id="earth-observations">Observation and change</h2>
+            {notice && <p className="earth-warning" role="alert">{notice}</p>}
+            <p className={result?.status !== "measured" && result ? "earth-warning" : "earth-observation-status"} role="status">
+              {busy ? "Checking recent scenes and the previous year’s matching window." : result ? (
+                result.status === "measured" ? "Same-season comparison ready." :
+                result.status === "no_recent_observation" ? "No recent scene met the minimum usable coverage." :
+                "Joint usable coverage is too low for a change result."
+              ) : "Refresh to check the latest eligible scene."}
+            </p>
+            {result && <>
+              <dl className="earth-observations">
+                <div><dt>Last checked</dt><dd>{checkTime.format(new Date(result.checkedAt))} IST</dd></div>
+                <div><dt>Latest usable acquisition</dt><dd>{result.latest ? day.format(new Date(result.latest.date)) : "Unavailable"}</dd></div>
+                <div><dt>Latest scene coverage</dt><dd>{result.latest ? `${result.latest.observedPercent.toFixed(1)}%` : "Unavailable"}</dd></div>
+                <div><dt>Joint usable coverage</dt><dd>{result.baseline ? `${result.pairedCoverage.toFixed(1)}%` : "Unavailable"}</dd></div>
+              </dl>
+              {result.status === "measured" && <div className="earth-signals">
+                <div><i className="earth-woody" /><div><span>Possible woody-cover decline</span><strong>{result.woodyCoverLossHa?.toFixed(2)} ha</strong></div></div>
+                <div><i className="earth-bare" /><div><span>Possible new bare ground</span><strong>{result.newBareGroundHa?.toFixed(2)} ha</strong></div></div>
+              </div>}
+              <details className="earth-provenance">
+                <summary>Source scenes and method</summary>
+                <p>Median Dynamic World class probabilities, {EARTH_METHOD.windowDays}-day matching windows, {EARTH_METHOD.minObservations}+ observations per pixel, and a {EARTH_METHOD.confidence} class probability threshold. Only eligible pixels in both periods count. Signal areas can overlap.</p>
+                {([["Recent", result.recent], ["Baseline", result.baseline]] as const).map(([label, period]) => period && (
+                  <div key={String(label)}>
+                    <strong>{String(label)} · {period.start} to {period.endExclusive} (exclusive)</strong>
+                    <ul>{period.scenes.map((scene) => <li key={scene.id}>{scene.id} · {scene.observedPercent.toFixed(0)}% observed</li>)}</ul>
+                  </div>
+                ))}
+                <a href="https://developers.google.com/earth-engine/datasets/catalog/GOOGLE_DYNAMICWORLD_V1" target="_blank" rel="noopener">Dynamic World source <ExternalLink size={13} /></a>
+              </details>
+            </>}
+          </section>
+          <section className="earth-card">
+            <h2>Clearance and boundary</h2>
+            <p className="earth-clause">{earthParcel.clause}</p>
+            <p>{earthParcel.duty}</p>
+            <p>PARIVESH records {earthParcel.recordAreaHa.toFixed(2)} ha for Patch 2, Khata 498/2. The map uses its filed GPS geometry.</p>
+            <div className="earth-source-links">
+              <a href={earthParcel.approvalUrl} target="_blank" rel="noopener">Open final clearance <ExternalLink size={13} /></a>
+              <a href={earthParcel.sourceUrl} target="_blank" rel="noopener">Open PARIVESH parcel record <ExternalLink size={13} /></a>
+            </div>
+          </section>
+          <section className="earth-card">
+            <h2>Field inspection</h2>
+            <p>Use the highlighted areas to guide a field check. Satellite signals alone cannot establish whether a clearance condition has been met.</p>
+            {draft ? <a className="earth-primary" href="/demo/workflows?draft=earth#workflow-editor"><ClipboardPenLine size={17} /> Open workflow draft</a> :
+              <button className="earth-draft-button" type="button" disabled={!result || busy} onClick={() => {
+                const outcome = prepareDraft();
+                if ("error" in outcome && outcome.error) setNotice(outcome.error);
+              }}><ClipboardPenLine size={17} /> Prepare inspection draft</button>}
+          </section>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function summarize(result: EarthResult) {
+  return {
+    evidenceId: result.id, status: result.status, checkedAt: result.checkedAt, latest: result.latest,
+    baseline: result.baseline && { start: result.baseline.start, endExclusive: result.baseline.endExclusive, sceneCount: result.baseline.scenes.length },
+    pairedCoverage: result.pairedCoverage, woodyCoverLossHa: result.woodyCoverLossHa, newBareGroundHa: result.newBareGroundHa,
+    condition: earthParcel.clause, duty: earthParcel.duty, parcel: earthParcel.name, approvalUrl: earthParcel.approvalUrl,
+  };
+}

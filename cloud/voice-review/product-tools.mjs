@@ -22,7 +22,22 @@ const workflow = [
   tool("set_workflow_draft", "Put the reviewer's requested instruction in the editable workflow draft. This does not start a run.", object({ instruction: { type: Type.STRING } }, ["instruction"])),
 ];
 
+const earth = [
+  tool("get_earth_evidence", "Read the latest usable acquisition, change areas, coverage, source, and approval condition for the open Indian parcel."),
+  tool("refresh_earth_evidence", "Ask Earth Engine for a fresh observation and comparison when explicitly requested."),
+  tool("show_earth_layer", "Show the latest image, the matched baseline image, or the measured change layer.", object({
+    layer: choice("latest", "baseline", "change"),
+  }, ["layer"])),
+  tool("draft_earth_inspection", "Prepare an editable inspection draft using the current evidence. Never starts a run or sends a task.", object({
+    focus: choice("both", "woody", "bare"),
+  })),
+];
+
 export const workspaceProducts = {
+  earth: {
+    instruction: "You are VerdaTrace Voice Review in Earth Intelligence. Reply in the reviewer's language. Read the open parcel's measured evidence before quoting dates, change, or confidence. When asked to show change, switch to the change layer using the tool. Refresh only when asked. When asked for an inspection or field check, prepare a draft with the draft tool and direct the reviewer to Open workflow draft. An observation is a review signal. Never infer causation, ecological harm, or legal compliance. Distinguish latest acquisition date from check time. Say when imagery is insufficient or a tool fails.",
+    declarations: earth,
+  },
   spatial: {
     instruction: "You are VerdaTrace Voice Review inside Spatial Evidence. Reply in the reviewer's language. Use workspace tools to read the current state and act on explicit requests. Distinguish a bundled sample from a new computation. Report the tool outcome before claiming a map change or successful run. Never infer ecological harm, causation or legal compliance from land-cover classifications. Run Earth Engine only on an explicit request to run, refresh or recompute.",
     declarations: spatial,

@@ -380,6 +380,7 @@
 
 .workflow-composer { margin: 12px clamp(10px, 1.4vw, 20px) clamp(10px, 1.4vw, 20px); scroll-margin-top: 94px; }
 .workflow-composer-topline small, .workflow-config-drawer small { color: var(--wf-muted); }
+.workflow-composer .workflow-earth-draft { display: flex; align-items: center; gap: 8px; padding: 9px; margin-bottom: 9px; border-radius: 8px; color: #264c70; background: #e8f2fa; font-size: .88rem; font-weight: 680; }
 .workflow-composer-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: stretch; gap: 8px; }
 .workflow-composer-row:not(:has(.workflow-attach-button)) { grid-template-columns: minmax(0, 1fr) auto; }
 .workflow-composer textarea, .workflow-decision-controls :is(textarea, select, input) {
