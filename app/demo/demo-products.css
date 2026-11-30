@@ -14,7 +14,7 @@
 .product-demos-voice { display: flex; align-items: center; gap: 8px; margin-top: 16px; color: var(--review-green); font-size: .86rem; font-weight: 650; }
 .product-demos-voice svg { flex: none; }
 .earth-launch-link { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; color: #264b75; font-size: .92rem; font-weight: 680; text-decoration: underline; text-underline-offset: .2em; }
-.product-demos-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(12px, 1.8vw, 24px); }
+.product-demos-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(12px, 1.8vw, 24px); }
 .product-demo-card { min-width: 0; }
 .product-demo-launch {
   display: flex;

@@ -8,7 +8,7 @@ import {
   type SpatialClassId,
 } from "@/lib/spatial";
 import { createSpatialTileToken } from "@/lib/spatial-tiles";
-import { EARTH_METHOD, earthParcel, type EarthResult } from "@/lib/earth-intelligence";
+import { EARTH_METHOD, earthParcel, type EarthResult, type EarthScene } from "@/lib/earth-intelligence";
 
 type EarthEngineRuntimeEnv = {
   EARTH_ENGINE_PROJECT_ID?: string;
@@ -649,11 +649,8 @@ function dateOnly(date: Date) {
   return date.toISOString().slice(0, 10);
 }
 
-export async function refreshEarthIntelligence(): Promise<EarthResult> {
+export async function scanEarthObservations(checkedAt = new Date()) {
   const ee = await ensureEarthEngine();
-  const secret = earthEngineRuntimeEnv().SPATIAL_TILE_SECRET;
-  if (!secret) throw new Error("Spatial tile signing is not configured.");
-  const checkedAt = new Date();
   const geometry = ee.Geometry(earthParcel.geometry).dissolve(1);
   const collection = ee.ImageCollection(EARTH_METHOD.collection).filterBounds(geometry);
   const pixelArea = ee.Image.pixelArea().rename("area");
@@ -688,9 +685,33 @@ export async function refreshEarthIntelligence(): Promise<EarthResult> {
       id: scene.id,
       date: new Date(scene.time).toISOString(),
       observedPercent: cover(finiteArea(scene.area)),
-    }));
+    }))
+    .sort((first, second) => second.date.localeCompare(first.date) || first.id.localeCompare(second.id));
   const usable = formatScenes(recentMetadata.scenes);
-  const latest = usable.find((scene) => scene.observedPercent >= EARTH_METHOD.latestSceneMinCoverage) ?? null;
+  const eligible = usable.filter((scene) => scene.observedPercent >= EARTH_METHOD.latestSceneMinCoverage);
+  return {
+    checkedAt,
+    eligible,
+    compare: (scene: EarthScene | null, createTiles: boolean) => compareEarthObservation(scene, createTiles, {
+      ee, checkedAt, geometry, collection, pixelArea, region, cover, formatScenes, usable, recentMetadata, recentLookback, recentEnd, readScenes,
+    }),
+  };
+}
+
+type EarthSceneMetadata = { parcelArea: number; scenes: { id: string; time: number; area: number | null }[] };
+
+async function compareEarthObservation(latest: EarthScene | null, createTiles: boolean, {
+  ee, checkedAt, geometry, collection, pixelArea, region, cover, formatScenes, usable, recentMetadata, recentLookback, recentEnd, readScenes,
+}: {
+  ee: any; geometry: any; collection: any; pixelArea: any; region: any;
+  checkedAt: Date; recentLookback: Date; recentEnd: Date;
+  recentMetadata: EarthSceneMetadata; usable: EarthScene[];
+  cover: (area: number) => number;
+  formatScenes: (scenes: EarthSceneMetadata["scenes"]) => EarthScene[];
+  readScenes: (start: Date, end: Date) => Promise<EarthSceneMetadata>;
+}): Promise<EarthResult> {
+  const secret = createTiles ? earthEngineRuntimeEnv().SPATIAL_TILE_SECRET : undefined;
+  if (createTiles && !secret) throw new Error("Spatial tile signing is not configured.");
   const empty: EarthResult = {
     id: crypto.randomUUID(),
     methodVersion: EARTH_METHOD.version,
@@ -716,7 +737,7 @@ export async function refreshEarthIntelligence(): Promise<EarthResult> {
   const currentMetadata = currentStart < recentLookback ? await readScenes(currentStart, currentEnd) : recentMetadata;
   const recent = {
     start: dateOnly(currentStart), endExclusive: dateOnly(currentEnd),
-    scenes: formatScenes(currentMetadata.scenes).filter((scene) => scene.date.slice(0, 10) <= dateOnly(anchor)),
+    scenes: formatScenes(currentMetadata.scenes).filter((scene) => scene.date <= latest.date),
   };
 
   const previous = new Date(anchor);
@@ -731,17 +752,18 @@ export async function refreshEarthIntelligence(): Promise<EarthResult> {
 
   const expiresAt = Date.now() + 60 * 60 * 1000;
   const makeSourceTile = async (id: string) => {
+    if (!secret) return null;
     const image = ee.Image(`COPERNICUS/S2_HARMONIZED/${id}`)
       .clip(geometry.buffer(600)).visualize({ bands: ["B4", "B3", "B2"], min: 0, max: 3600, gamma: 1.2 });
     return signedEarthTileUrl(image, expiresAt, secret);
   };
   const bestBaseline = baseline.scenes.find((scene) => scene.observedPercent >= EARTH_METHOD.latestSceneMinCoverage);
-  const insufficient = { ...empty, latest, recent, baseline, status: "insufficient_coverage" as const, tileExpiresAt: new Date(expiresAt).toISOString() };
+  const insufficient = { ...empty, latest, recent, baseline, status: "insufficient_coverage" as const, tileExpiresAt: createTiles ? new Date(expiresAt).toISOString() : null };
   const enoughScenes = (scenes: typeof usable) => new Set(scenes.map((scene) => scene.date.slice(0, 10))).size >= EARTH_METHOD.minObservations;
   const sourceTiles = () => Promise.all([makeSourceTile(latest.id), bestBaseline ? makeSourceTile(bestBaseline.id) : Promise.resolve(null)]);
   if (!enoughScenes(recent.scenes) || !enoughScenes(baseline.scenes)) {
     const [latestTile, baselineTile] = await sourceTiles();
-    return { ...insufficient, tiles: { latest: latestTile, baseline: baselineTile, change: null } };
+    return { ...insufficient, tiles: latestTile ? { latest: latestTile, baseline: baselineTile, change: null } : null };
   }
 
   function probabilitiesFor(period: typeof recent) {
@@ -787,18 +809,23 @@ export async function refreshEarthIntelligence(): Promise<EarthResult> {
   const meetsBareCoverage = bareAssessablePercent >= EARTH_METHOD.minCommonCoverage;
   const coverage = { pairedCoverage, woodyAssessablePercent, bareAssessablePercent };
   if (!meetsWoodyCoverage && !meetsBareCoverage) {
-    return { ...insufficient, ...coverage, tiles: { latest: latestTile, baseline: baselineTile, change: null } };
+    return { ...insufficient, ...coverage, tiles: latestTile ? { latest: latestTile, baseline: baselineTile, change: null } : null };
   }
   const flags = woodyLoss.unmask(0).multiply(Number(meetsWoodyCoverage))
     .add(newBare.unmask(0).multiply(2 * Number(meetsBareCoverage)));
   const map = flags.updateMask(flags.gt(0)).clip(geometry).visualize({
     min: 1, max: 3, palette: ["#d83b85", "#f7bc49", "#846cff"], forceRgbOutput: true,
   });
-  const change = await signedEarthTileUrl(map, expiresAt, secret);
+  const change = secret ? await signedEarthTileUrl(map, expiresAt, secret) : null;
   return {
     ...insufficient, status: "measured", ...coverage,
     woodyCoverLossHa: meetsWoodyCoverage ? finiteArea(metrics.woody) / 10_000 : null,
     newBareGroundHa: meetsBareCoverage ? finiteArea(metrics.bare) / 10_000 : null,
-    tiles: { latest: latestTile, baseline: baselineTile, change },
+    tiles: latestTile ? { latest: latestTile, baseline: baselineTile, change } : null,
   };
+}
+
+export async function refreshEarthIntelligence(): Promise<EarthResult> {
+  const scan = await scanEarthObservations();
+  return scan.compare(scan.eligible[0] ?? null, true);
 }

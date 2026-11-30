@@ -71,3 +71,33 @@
 @media (prefers-reduced-motion: reduce) {
   .earth-spin { animation: none; }
 }
+
+.earth-watchlist { scroll-margin-top: 92px; margin-top: 18px; padding: clamp(14px, 2.5vw, 26px); background: #fff; border: 1px solid #c8d3e1; border-radius: 14px; }
+.earth-watch-heading { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.earth-watch-heading h2 { margin: 4px 0; font-size: clamp(1.32rem, 2.6vw, 1.9rem); }
+.earth-watch-heading p, .earth-watch-observations p, .earth-watch-empty { margin: 4px 0; color: #485d74; line-height: 1.55; }
+.earth-watch-location, .earth-watch-status { display: inline-flex; align-items: center; gap: 7px; font-size: .84rem; font-weight: 680; }
+.earth-watch-location { color: #315b82; }
+.earth-watch-status { padding: 6px 9px; background: #edf3fa; color: #214767; border-radius: 7px; }
+.earth-watch-status[data-status="error"], .earth-watch-status[data-status="no_usable"] { color: #814512; background: #fff1d9; }
+.earth-watch-schedule, .earth-watch-signals { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+.earth-watch-schedule > div, .earth-watch-signals > div { display: grid; gap: 3px 7px; align-items: center; padding: 8px 11px; border-radius: 8px; background: #f1f5fa; }
+.earth-watch-schedule svg { grid-row: span 2; color: #365b84; }
+.earth-watch-schedule dt, .earth-watch-schedule dd { grid-column: 2; }
+.earth-watchlist dt { color: #485d74; font-size: .77rem; }
+.earth-watchlist dd { font-weight: 690; font-size: .92rem; margin: 0; }
+.earth-watch-observations { margin: 14px 0 0; padding: 0; list-style: none; display: grid; gap: 7px; }
+.earth-watch-observations li { display: grid; align-items: center; grid-template-columns: minmax(0,1fr) auto; gap: 8px 15px; padding: 11px; border: 1px solid #d9e1eb; border-radius: 9px; overflow-wrap: anywhere; }
+.earth-watch-observations h3 { margin: 3px 0; font-size: 1rem; }
+.earth-watch-observations p, .earth-watch-observations details { font-size: .83rem; }
+.earth-watch-kind { color: #315b82; font-size: .76rem; font-weight: 680; }
+.earth-watch-signals { margin: 0; }
+.earth-watch-signals > div:first-child { background: #f8edf4; }
+.earth-watch-signals > div:last-child { background: #fff6e3; }
+.earth-watch-observations details { grid-column: 1 / -1; color: #294d76; }
+.earth-watch-observations summary { padding-block: 4px; cursor: pointer; }
+.earth-watch-empty { margin-top: 13px; }
+.earth-heading-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+@media (max-width: 660px) {
+  .earth-watch-observations li { grid-template-columns: minmax(0,1fr); }
+}

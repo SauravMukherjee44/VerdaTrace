@@ -41,9 +41,11 @@ test("renders the enterprise landing page without embedding the workspace", asyn
     "Meet VerdaTrace should appear before the accountability gap",
   );
   assert.doesNotMatch(html, /Upload approvals and evidence/);
-  assert.match(html, /Four connected screens\. One evidence system\./);
+  assert.match(html, /From clearance to field review/);
+  assert.match(html, /cc-product-deck/);
   assert.match(html, /Case Intelligence/);
-  assert.match(html, /Dynamic World Spatial Evidence/);
+  assert.match(html, /Spatial Evidence/);
+  assert.match(html, /Earth Intelligence/);
   assert.match(html, /Workflow Orchestrator/);
   assert.match(html, /AlphaEarth Similarity Intelligence/);
   assert.match(html, /AI-native by design/);
@@ -64,10 +66,26 @@ test("launches each product from the public gallery in a separate tab", async ()
   const response = await request("/demo", { headers: { accept: "text/html" } });
   assert.equal(response.status, 200);
   const html = await response.text();
-  for (const path of ["/demo/case-intelligence", "/demo/spatial-evidence", "/demo/workflows"]) {
+  for (const path of ["/demo/case-intelligence", "/demo/spatial-evidence", "/demo/earth-intelligence", "/demo/workflows"]) {
     assert.ok(html.includes('href="' + path + '" target="_blank"'));
   }
   assert.doesNotMatch(html, /Recorded sample run|Priority evidence gaps/);
+});
+
+test("ships the Karnapur watchlist with an observation identity and a recurring check", async () => {
+  const [page, feed, schedule, migration] = await Promise.all([
+    request("/demo/earth-intelligence", { headers: { accept: "text/html" } }),
+    request("/api/earth-intelligence/watchlist"),
+    readFile(new URL("../netlify/functions/earth-watchlist.ts", import.meta.url), "utf8"),
+    readFile(new URL("../netlify/database/migrations/20261130173600_earth_watchlist.sql", import.meta.url), "utf8"),
+  ]);
+  assert.equal(page.status, 200);
+  assert.match(await page.text(), /Karnapur parcel watchlist/);
+  assert.equal(feed.status, 200);
+  assert.deepEqual(await feed.json(), { lastCheck: null, observations: [] });
+  assert.match(schedule, /schedule: "0 \*\/6 \* \* \*"/);
+  assert.match(migration, /PRIMARY KEY \(parcel_key, scene_id\)/);
+  assert.match(migration, /WHERE is_initial/);
 });
 
 test("renders Voice Review and the public case on the Case Intelligence route", async () => {

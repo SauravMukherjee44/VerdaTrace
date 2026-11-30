@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { CinematicHeroVideo } from "./CinematicHeroVideo";
-import { ProductCardImage } from "./ProductCardImage";
+import { ProductDeck } from "./ProductDeck";
 import { SiteFooter, SiteHeader } from "./SiteHeader";
 
 const stages = [
@@ -67,7 +67,7 @@ const moat = [
 
 export function MarketingHome() {
   return (
-    <main className="enterprise-page">
+    <main className="enterprise-page marketing-home">
       <SiteHeader tone="cinematic" />
 
       <section className="cc-hero cc-cinematic-hero">
@@ -185,164 +185,7 @@ export function MarketingHome() {
         </div>
       </section>
 
-      <section className="cc-products-section" id="products">
-        <div className="cc-products-heading">
-          <div>
-            <span className="cc-overline">The VerdaTrace product suite</span>
-            <h2>Four connected screens. One evidence system.</h2>
-          </div>
-          <p>
-            Understand what was promised, see what changed on the ground, and
-            know what to do next.
-          </p>
-        </div>
-
-        <div className="cc-product-suite-grid">
-          <article className="case-product">
-            <div className="cc-product-suite-top">
-              <span className="cc-product-number">01</span>
-              <span className="cc-product-status live">
-                <i /> Live
-              </span>
-            </div>
-            <ProductCardImage
-              src="/media/products/case-intelligence-product.webp"
-              alt="Live VerdaTrace Case Intelligence overview showing the Zeenath approach road workspace, current obligation counts, evidence gaps, agent status, and documented project map."
-              label="Live case workspace"
-              signal="23 obligations traced"
-              actionHref="/demo/case-intelligence"
-              actionLabel="Open Case Intelligence"
-            />
-            <span className="cc-product-screen">Screen 01 · Case intelligence</span>
-            <h3>Case Intelligence</h3>
-            <p>
-              Turn approvals, amendments, maps, images, and field records into
-              a source-cited list of obligations.
-            </p>
-            <ul>
-              <li>
-                <Check size={14} /> Identify the current requirement
-              </li>
-              <li>
-                <Check size={14} /> See what evidence is missing
-              </li>
-              <li>
-                <Check size={14} /> Prepare a focused review plan
-              </li>
-            </ul>
-            <Link href="/demo">
-              Open Case Intelligence <ArrowRight size={15} />
-            </Link>
-          </article>
-
-          <article className="spatial-product">
-            <div className="cc-product-suite-top">
-              <span className="cc-product-number">02</span>
-              <span className="cc-product-status live">
-                <i /> Live
-              </span>
-            </div>
-            <ProductCardImage
-              src="/media/products/spatial-evidence-v2.jpg"
-              alt="Professional GIS workbench showing a verified parcel on real satellite terrain with baseline and current imagery comparison, land-cover layers, coverage, and change analytics."
-              label="Live satellite view"
-              signal="Dynamic World · 10 m"
-              actionHref="/demo/spatial-evidence"
-              actionLabel="Explore Spatial Evidence"
-            />
-            <span className="cc-product-screen">
-              Screen 02 · Spatial intelligence
-            </span>
-            <h3>Dynamic World Spatial Evidence</h3>
-            <p>
-              Open a live, interactive satellite view of a documented parcel.
-              Pan, zoom, and compare annual land cover with confidence-aware
-              Earth Engine evidence.
-            </p>
-            <ul>
-              <li>
-                <Check size={14} /> Explore real satellite imagery
-              </li>
-              <li>
-                <Check size={14} /> Review supported spatial signals
-              </li>
-              <li>
-                <Check size={14} /> Queue human-reviewed inspection tasks
-              </li>
-            </ul>
-            <Link href="/demo/spatial-evidence">
-              Explore Spatial Evidence <ArrowRight size={15} />
-            </Link>
-          </article>
-
-          <article className="workflow-product">
-            <div className="cc-product-suite-top">
-              <span className="cc-product-number">03</span>
-              <span className="cc-product-status live">
-                <i /> Pilot
-              </span>
-            </div>
-            <ProductCardImage
-              src="/media/products/workflow-orchestrator-preview.webp"
-              alt="Illustration of a VerdaTrace workflow from document intake and spatial evidence through human review to a report."
-              label="Human-reviewed workflow"
-              signal="13 controlled steps"
-              actionHref="/demo/workflows"
-              actionLabel="Open Workflow Orchestrator"
-            />
-            <span className="cc-product-screen">
-              Screen 03 · Workflow orchestration
-            </span>
-            <h3>Workflow Orchestrator</h3>
-            <p>
-              Coordinate documents, satellite evidence, inspections, reports,
-              and approved delivery through one measured multimodal run.
-            </p>
-            <ul>
-              <li>
-                <Check size={14} /> Start from controlled workflow templates
-              </li>
-              <li>
-                <Check size={14} /> Pause consequential actions for human review
-              </li>
-              <li>
-                <Check size={14} /> Trace every step, output, and failure
-              </li>
-            </ul>
-            <Link href="/demo/workflows">
-              Open Workflow Orchestrator <ArrowRight size={15} />
-            </Link>
-          </article>
-
-          <article className="coming alpha-product">
-            <div className="cc-product-suite-top">
-              <span className="cc-product-number">04</span>
-              <span className="cc-product-status coming">Coming next</span>
-            </div>
-            <ProductCardImage
-              src="/media/products/alphaearth-similarity-v2.jpg"
-              alt="Professional AlphaEarth research interface showing a satellite parcel embedded in a multidimensional similarity field with comparable landscapes and calibration charts."
-              label="Embedding research"
-              signal="Calibration preview"
-              actionHref="/research#spatial"
-              actionLabel="View Research"
-            />
-            <span className="cc-product-screen">Screen 04 · Research preview</span>
-            <h3>AlphaEarth Similarity Intelligence</h3>
-            <p>
-              Compare annual parcel representations, retrieve similar
-              landscapes, and rank unusual change for expert investigation.
-            </p>
-            <div className="cc-calibration-note">
-              <ShieldCheck size={15} />
-              Risk thresholds will only be displayed after expert calibration.
-            </div>
-            <Link href="/research#spatial">
-              View the research roadmap <ArrowUpRight size={15} />
-            </Link>
-          </article>
-        </div>
-      </section>
+      <ProductDeck />
 
       <section className="cc-video-section" aria-labelledby="intro-video-title">
         <div className="cc-video-copy">

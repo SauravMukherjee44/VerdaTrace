@@ -28,8 +28,8 @@ export const EARTH_METHOD = {
   minObservations: 2,
 } as const;
 
-const scene = z.object({ id: z.string().min(1), date: z.string().datetime(), observedPercent: z.number().min(0).max(100) });
-const period = z.object({ start: z.string().date(), endExclusive: z.string().date(), scenes: z.array(scene) });
+export const earthSceneSchema = z.object({ id: z.string().min(1), date: z.string().datetime(), observedPercent: z.number().min(0).max(100) });
+const period = z.object({ start: z.string().date(), endExclusive: z.string().date(), scenes: z.array(earthSceneSchema) });
 const tile = z.string().startsWith("/api/spatial/tiles/");
 
 export const earthResultSchema = z.object({
@@ -37,7 +37,7 @@ export const earthResultSchema = z.object({
   methodVersion: z.literal(EARTH_METHOD.version),
   checkedAt: z.string().datetime(),
   status: z.enum(["measured", "insufficient_coverage", "no_recent_observation"]),
-  latest: scene.nullable(),
+  latest: earthSceneSchema.nullable(),
   recent: period.nullable(),
   baseline: period.nullable(),
   pairedCoverage: z.number().min(0).max(100),
@@ -49,6 +49,7 @@ export const earthResultSchema = z.object({
   tileExpiresAt: z.string().datetime().nullable(),
 });
 export type EarthResult = z.infer<typeof earthResultSchema>;
+export type EarthScene = z.infer<typeof earthSceneSchema>;
 
 export const EARTH_DRAFT_STORAGE = "verdatrace.earth-inspection.v1";
 export const earthInspectionDraftSchema = z.object({

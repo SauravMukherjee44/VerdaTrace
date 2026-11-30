@@ -3,33 +3,13 @@ import Image from "next/image";
 import { ArrowUpRight, Mic } from "lucide-react";
 import { SiteFooter, SiteHeader } from "../SiteHeader";
 import { DemoSectionLinks } from "./DemoSectionLinks";
+import { demoProducts } from "../product-catalog";
 import "./demo-products.css";
 
 export const metadata: Metadata = {
   title: "Product Demos | VerdaTrace",
   description: "Explore Voice Review, live spatial evidence, and approved workflows.",
 };
-
-const products = [
-  {
-    title: "Case Intelligence",
-    description: "Ask which approval condition applies, compare amendments, and turn an evidence gap into a GIS request.",
-    image: "/media/products/case-intelligence-product.webp",
-    path: "/demo/case-intelligence",
-  },
-  {
-    title: "Spatial Evidence",
-    description: "Compare land cover across two years, explore confidence and coverage, and run a fresh Earth Engine analysis.",
-    image: "/media/products/spatial-evidence-v2.jpg",
-    path: "/demo/spatial-evidence",
-  },
-  {
-    title: "Workflow Orchestrator",
-    description: "Walk through a recorded case review, open individual steps, and see where people approve decisions.",
-    image: "/media/products/workflow-orchestrator-preview.webp",
-    path: "/demo/workflows",
-  },
-] as const;
 
 export default function DemoPage() {
   return (
@@ -45,10 +25,9 @@ export default function DemoPage() {
               <Mic size={16} aria-hidden="true" />
               <span>Voice Review in English, Hindi, and Hinglish</span>
             </div>
-            <a className="earth-launch-link" href="/demo/earth-intelligence">Open Earth Intelligence <ArrowUpRight size={16} aria-hidden="true" /></a>
           </header>
           <div className="product-demos-grid">
-            {products.map((product) => (
+            {demoProducts.map((product) => (
               <article className="product-demo-card" key={product.path}>
                 <a
                   href={product.path}
@@ -62,7 +41,7 @@ export default function DemoPage() {
                       src={product.image}
                       alt=""
                       fill
-                      sizes="(max-width: 699px) calc(100vw - 40px), (max-width: 1280px) calc((100vw - 112px) / 3), 399px"
+                      sizes="(max-width: 699px) calc(100vw - 40px), (max-width: 1280px) 46vw, 600px"
                     />
                   </div>
                   <div className="product-demo-copy">

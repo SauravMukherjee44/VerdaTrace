@@ -6,6 +6,7 @@ import { ClipboardPenLine, ExternalLink, Layers3, MapPin, RefreshCw } from "luci
 import { DYNAMIC_WORLD_ATTRIBUTION } from "@/lib/spatial";
 import { buildEarthInspectionDraft, EARTH_DRAFT_STORAGE, EARTH_METHOD, earthParcel, earthResultSchema, type EarthResult } from "@/lib/earth-intelligence";
 import { VoiceReview, type WorkspaceVoiceAction } from "../VoiceReview";
+import { ParcelWatchlist } from "./ParcelWatchlist";
 
 type View = "latest" | "baseline" | "change";
 const viewLabels: Record<View, string> = { latest: "Latest image", baseline: "Baseline image", change: "Measured change" };
@@ -180,7 +181,10 @@ export function EarthIntelligence({ voiceGateway, voiceRequiresTicket }: { voice
           <h1>Earth Intelligence</h1>
           <p>Check the latest satellite observation, compare the same season, and draft a field inspection.</p>
         </div>
-        <button className="earth-primary" type="button" onClick={() => void refresh()} disabled={busy}><RefreshCw size={18} className={busy ? "earth-spin" : undefined} />{busy ? "Checking Earth Engine…" : "Refresh live evidence"}</button>
+        <div className="earth-heading-actions">
+          <a href="#parcel-watchlist">Parcel watchlist</a>
+          <button className="earth-primary" type="button" onClick={() => void refresh()} disabled={busy}><RefreshCw size={18} className={busy ? "earth-spin" : undefined} />{busy ? "Checking Earth Engine…" : "Refresh live evidence"}</button>
+        </div>
       </header>
 
       <VoiceReview gateway={voiceGateway} product="earth" onWorkspaceAction={act} requiresTicket={voiceRequiresTicket} />
@@ -256,6 +260,7 @@ export function EarthIntelligence({ voiceGateway, voiceRequiresTicket }: { voice
           </section>
         </aside>
       </div>
+      <ParcelWatchlist />
     </div>
   );
 }

@@ -3757,77 +3757,11 @@
   line-height: 1.7;
 }
 
-.cc-product-suite-grid {
-  width: min(1480px, 100%);
-  margin: 58px auto 0;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.cc-product-suite-grid article {
-  position: relative;
-  min-height: 690px;
-  padding: clamp(24px, 2.2vw, 34px);
-  display: flex;
-  flex-direction: column;
-  border: 1px solid rgba(20, 70, 50, 0.13);
-  border-radius: 22px;
-  background:
-    linear-gradient(145deg, rgba(255, 255, 255, 0.92), rgba(247, 251, 248, 0.72));
-  box-shadow: 0 22px 55px rgba(20, 70, 50, 0.06);
-  overflow: hidden;
-  transition:
-    transform 180ms ease,
-    box-shadow 180ms ease,
-    border-color 180ms ease;
-}
-
-.cc-product-suite-grid article.workflow-product {
-  border-color: rgba(48, 128, 91, 0.22);
-  background:
-    radial-gradient(circle at 85% 9%, rgba(80, 190, 137, 0.13), transparent 32%),
-    linear-gradient(145deg, rgba(250, 254, 251, 0.95), rgba(239, 248, 243, 0.84));
-}
-
-.cc-product-suite-grid article.workflow-product .cc-product-card-image {
+.cc-product-card-image {
   box-shadow: 0 19px 42px rgba(15, 56, 39, 0.18);
 }
 
-.cc-product-suite-grid article::after {
-  content: "";
-  position: absolute;
-  width: 180px;
-  height: 180px;
-  right: -80px;
-  top: -90px;
-  border-radius: 50%;
-  background: rgba(92, 184, 140, 0.1);
-}
-
-.cc-product-suite-grid article.coming {
-  border-color: rgba(96, 125, 139, 0.23);
-  background:
-    radial-gradient(circle at 85% 10%, rgba(96, 125, 139, 0.14), transparent 32%),
-    linear-gradient(145deg, rgba(249, 252, 250, 0.92), rgba(239, 245, 242, 0.82));
-}
-
-.cc-product-suite-grid article:hover {
-  z-index: 1;
-  border-color: rgba(42, 126, 88, 0.27);
-  box-shadow: 0 30px 75px rgba(20, 70, 50, 0.11);
-  transform: translateY(-5px);
-}
-
-.cc-product-suite-grid article.cc-product-card-preview-trigger {
-  cursor: zoom-in;
-}
-
 .cc-product-suite-grid article.cc-product-card-preview-trigger a,
-.cc-product-suite-grid article.cc-product-card-preview-trigger button {
-  cursor: pointer;
-}
-
 .cc-product-suite-top {
   position: relative;
   z-index: 1;
@@ -3920,11 +3854,6 @@
     filter 700ms ease;
 }
 
-.cc-product-suite-grid article:hover .cc-product-card-image img {
-  filter: saturate(1.04) contrast(1.02);
-  transform: scale(1.025);
-}
-
 .cc-product-card-image figcaption {
   position: absolute;
   left: 10px;
@@ -3991,11 +3920,6 @@
   transition:
     left 850ms ease,
     opacity 180ms ease;
-}
-
-.cc-product-suite-grid article:hover .cc-product-card-image-sheen {
-  left: 125%;
-  opacity: 1;
 }
 
 .cc-product-card-enlarge {
@@ -4959,114 +4883,6 @@
   to {
     transform: rotate(360deg);
   }
-}
-
-.cc-product-suite-icon {
-  width: 49px;
-  height: 49px;
-  margin-top: 43px;
-  display: grid;
-  place-items: center;
-  color: #286a4d;
-  border: 1px solid rgba(45, 114, 84, 0.13);
-  border-radius: 15px;
-  background: rgba(73, 174, 123, 0.1);
-}
-
-.cc-product-suite-icon.spatial {
-  color: #426d79;
-  border-color: rgba(96, 125, 139, 0.17);
-  background: rgba(96, 125, 139, 0.1);
-}
-
-.cc-product-suite-icon.future {
-  color: #846d37;
-  border-color: rgba(176, 143, 72, 0.18);
-  background: rgba(176, 143, 72, 0.1);
-}
-
-.cc-product-screen {
-  margin-top: 29px;
-  color: #668076;
-  font-size: 8px;
-  font-weight: 760;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.cc-product-suite-grid h3 {
-  max-width: 390px;
-  margin: 11px 0 0;
-  font-family: var(--font-geist-sans), Inter, sans-serif;
-  font-size: clamp(23px, 1.85vw, 31px);
-  font-weight: 520;
-  line-height: 1.08;
-  letter-spacing: -0.04em;
-}
-
-.cc-product-suite-grid article > p {
-  margin: 17px 0 0;
-  color: #62766d;
-  font-size: 12px;
-  line-height: 1.65;
-}
-
-.cc-product-suite-grid ul {
-  margin: 24px 0 0;
-  padding: 0;
-  display: grid;
-  gap: 11px;
-  list-style: none;
-}
-
-.cc-product-suite-grid li {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  color: #3f5d50;
-  font-size: 10px;
-}
-
-.cc-product-suite-grid li svg {
-  flex: 0 0 auto;
-  color: #347c5a;
-}
-
-.cc-product-suite-grid article > a {
-  width: fit-content;
-  margin-top: auto;
-  padding-top: 30px;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: #1f6849;
-  font-size: 10px;
-  font-weight: 760;
-  transition: gap 160ms ease;
-}
-
-.cc-product-suite-grid article > a:hover {
-  gap: 12px;
-}
-
-.cc-calibration-note {
-  margin-top: 25px;
-  padding: 13px 14px;
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  color: #516b61;
-  border: 1px solid rgba(96, 125, 139, 0.16);
-  border-radius: 12px;
-  background: rgba(96, 125, 139, 0.07);
-  font-size: 9px;
-  line-height: 1.55;
-}
-
-.cc-calibration-note svg {
-  flex: 0 0 auto;
-  margin-top: 1px;
-  color: #607d8b;
 }
 
 .cc-hero-system {
@@ -12790,18 +12606,6 @@
     max-width: 640px;
   }
 
-  .cc-product-suite-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .cc-product-suite-grid article {
-    min-height: 0;
-  }
-
-  .cc-product-suite-grid article > a {
-    margin-top: 30px;
-  }
-
   .cc-agentic-layer {
     gap: 28px;
   }
@@ -13165,18 +12969,6 @@
 
   .cc-products-heading h2 {
     font-size: 42px;
-  }
-
-  .cc-product-suite-grid {
-    margin-top: 38px;
-  }
-
-  .cc-product-suite-grid article {
-    padding: 24px 21px;
-  }
-
-  .cc-product-suite-icon {
-    margin-top: 31px;
   }
 
   .cc-agentic-copy {
@@ -13786,14 +13578,6 @@
     animation: none !important;
   }
 
-  .cc-product-suite-grid article:hover .cc-product-card-image img {
-    transform: none;
-  }
-
-  .cc-product-suite-grid article:hover .cc-product-card-image-sheen {
-    opacity: 0;
-  }
-
   .workspace-tour-spotlight,
   .workspace-tour-meter > i {
     transition: none;
@@ -13946,7 +13730,6 @@
 }
 
 @media (max-width: 720px) {
-  .cc-product-suite-grid { grid-template-columns: 1fr; }
   .spatial-workflow-handoff {
     width: calc(100% - 20px);
     padding: 16px;
@@ -13954,8 +13737,4 @@
     flex-direction: column;
   }
   .spatial-workflow-handoff button { justify-content: center; white-space: normal; }
-}
-
-@media (max-width: 1180px) and (min-width: 721px) {
-  .cc-product-suite-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
