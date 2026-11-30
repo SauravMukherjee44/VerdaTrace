@@ -3,7 +3,7 @@
 import { ArrowDown, Play } from "lucide-react";
 import { useRef, useState } from "react";
 
-const videoUrl = "/media/demo/verdatrace-product-demo.mp4?v=full-window";
+const videoUrl = "/media/demo/verdatrace-product-demo.mp4?v=narration-sync";
 const posterUrl = "/media/demo/verdatrace-demo-poster.webp?v=full-window";
 
 export function DemoWalkthrough() {
