@@ -300,3 +300,38 @@
   .demo-page { overflow-x: clip; }
   .workflow-composer-row:not(:has(.workflow-attach-button)) { grid-template-columns: minmax(0, 1fr); }
 }
+
+.demo-walkthrough {
+  display: grid;
+  grid-template-columns: minmax(260px, .72fr) minmax(0, 1.42fr);
+  align-items: center;
+  gap: clamp(24px, 4vw, 54px);
+  padding: clamp(24px, 4vw, 52px);
+  margin-bottom: clamp(46px, 7vw, 92px);
+  color: #f3f5e9;
+  background: radial-gradient(ellipse at 86% 0%, #335b49, transparent 66%), #142c24;
+  border-radius: 24px;
+}
+.demo-walkthrough h1 { margin: 12px 0 16px; font-size: clamp(3rem, 5vw, 5.2rem); }
+.demo-walkthrough-kicker { color: #abdfc1; font-size: .83rem; font-weight: 700; }
+.demo-walkthrough-copy p { max-width: 39ch; color: #d7e4db; line-height: 1.55; }
+.demo-walkthrough-jump { display: inline-block; margin-top: 10px; color: #ceefda; text-underline-offset: .25em; font-weight: 650; }
+.demo-walkthrough-video {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border: 1px solid #b5e2c552;
+  border-radius: 14px;
+  background: #0a1a15;
+  box-shadow: 0 20px 48px #071b1380;
+}
+#interactive-demos { scroll-margin-top: 100px; }
+.product-demos-heading h2 {
+  margin: 0 0 14px;
+  font: 400 clamp(2.7rem, 5vw, 4.6rem)/.99 var(--font-instrument-serif), Georgia, serif;
+  letter-spacing: -.025em;
+}
+@media (max-width: 850px) {
+  .demo-walkthrough { grid-template-columns: minmax(0, 1fr); }
+}

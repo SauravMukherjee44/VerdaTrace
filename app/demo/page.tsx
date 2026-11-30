@@ -8,7 +8,7 @@ import "./demo-products.css";
 
 export const metadata: Metadata = {
   title: "Product Demos | VerdaTrace",
-  description: "Explore Voice Review, live spatial evidence, and approved workflows.",
+  description: "Watch the two-minute VerdaTrace walkthrough and explore the four live product demos.",
 };
 
 export default function DemoPage() {
@@ -18,8 +18,29 @@ export default function DemoPage() {
       <main className="product-demos">
         <DemoSectionLinks />
         <div className="product-demos-inner">
-          <header className="product-demos-heading">
-            <h1>Explore VerdaTrace</h1>
+          <section className="demo-walkthrough" aria-labelledby="demo-walkthrough-title">
+            <div className="demo-walkthrough-copy">
+              <span className="demo-walkthrough-kicker">Product walkthrough · 1 min 57 sec</span>
+              <h1 id="demo-walkthrough-title">See VerdaTrace in action.</h1>
+              <p>Follow a clearance amendment, compare satellite imagery, and turn the Karnapur watchlist into a field inspection draft.</p>
+              <a className="demo-walkthrough-jump" href="#interactive-demos">Try the interactive products <span aria-hidden="true">↓</span></a>
+            </div>
+            <video
+              className="demo-walkthrough-video"
+              aria-label="VerdaTrace product walkthrough video"
+              controls
+              playsInline
+              preload="metadata"
+              poster="/media/demo/verdatrace-demo-poster.webp"
+              width={1920}
+              height={1080}
+            >
+              <source src="/media/demo/verdatrace-product-demo.mp4" type="video/mp4" />
+              <a href="/media/demo/verdatrace-product-demo.mp4">Open the walkthrough video</a>
+            </video>
+          </section>
+          <header className="product-demos-heading" id="interactive-demos">
+            <h2>Explore VerdaTrace</h2>
             <p>Review the source documents, measure change on the map, and follow the decisions behind an environmental case.</p>
             <div className="product-demos-voice">
               <Mic size={16} aria-hidden="true" />
