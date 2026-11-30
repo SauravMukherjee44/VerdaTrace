@@ -11,6 +11,7 @@ import {
   CircleAlert,
   CircleHelp,
   CloudUpload,
+  FileChartColumn,
   FileCheck2,
   FileText,
   FolderUp,
@@ -18,6 +19,7 @@ import {
   GitBranch,
   History,
   Link2,
+  LoaderCircle,
   LockKeyhole,
   Mail,
   MapPinned,
@@ -87,7 +89,7 @@ const stepIcon = {
   review_signals: Activity,
   inspection_plan: UserCheck,
   workspace_approval: LockKeyhole,
-  report_generation: FileCheck2,
+  report_generation: FileChartColumn,
   share_draft: Send,
   alphaearth_preview: Network,
 } as const;
@@ -235,6 +237,7 @@ export function WorkflowOrchestrator({
   const [tourIndex, setTourIndex] = useState<number | null>(null);
   const [tourWaiting, setTourWaiting] = useState(false);
   const replayTimer = useRef<number | null>(null);
+  const timelineRef = useRef<HTMLOListElement>(null);
   const tourTimer = useRef<number | null>(null);
 
   const selectedTemplate =
@@ -251,25 +254,25 @@ export function WorkflowOrchestrator({
           : "complete-project-review";
     return workflowTemplates.find((template) => template.id === id) ?? workflowTemplates[0];
   }, [instruction]);
-  const selectedStep =
-    selectedRun.steps.find((step) => step.id === selectedStepId) ??
-    selectedRun.steps[0];
   const totalFileBytes = files.reduce((total, file) => total + file.size, 0);
 
   const displayedSteps = useMemo(() => {
     if (replayIndex === null) return selectedRun.steps;
-    return selectedRun.steps.map((step, index) => {
-      if (index < replayIndex) return step;
-      if (index === replayIndex) {
-        return {
-          ...step,
-          status: step.status === "skipped" ? "skipped" : "running",
-        } as WorkflowStepRun;
-      }
-      return { ...step, status: "pending" } as WorkflowStepRun;
+    return selectedRun.steps.map((step, index): WorkflowStepRun => {
+      if (index < replayIndex || (index === replayIndex && step.status === "skipped")) return step;
+      return {
+        ...step,
+        status: index === replayIndex ? "running" : "pending",
+        durationMs: null,
+        itemCount: null,
+        outputSummary: null,
+        outputRef: null,
+        attempt: index === replayIndex ? step.attempt : 0,
+      };
     });
   }, [replayIndex, selectedRun.steps]);
 
+  const selectedStep = displayedSteps.find((step) => step.id === selectedStepId) ?? displayedSteps[0];
   const settledSteps = displayedSteps.filter((step) => ["completed", "skipped"].includes(step.status)).length;
   const approvalCount = selectedRun.steps.filter((step) => step.approvalRequired).length;
   const recorded = selectedRun.source === "recorded_sample";
@@ -353,7 +356,10 @@ export function WorkflowOrchestrator({
       const runId = url.searchParams.get("run");
       const stepId = url.searchParams.get("step");
       const run = recentRuns.find((item) => item.id === runId);
-      if (run) setSelectedRun(run);
+      if (run && run.id !== selectedRun.id) {
+        setReplayIndex(null);
+        setSelectedRun(run);
+      }
       const target = run ?? selectedRun;
       if (stepId && target.steps.some((step) => step.id === stepId)) setSelectedStepId(stepId);
     };
@@ -375,6 +381,21 @@ export function WorkflowOrchestrator({
       if (replayTimer.current !== null) window.clearTimeout(replayTimer.current);
     };
   }, [replayIndex, replayPaused, selectedRun.steps.length]);
+
+  useEffect(() => {
+    const timeline = timelineRef.current;
+    if (replayIndex === null || !timeline || timeline.scrollHeight <= timeline.clientHeight) return;
+    const activeStep = timeline.children.item(replayIndex) as HTMLLIElement | null;
+    if (!activeStep) return;
+    const outsideViewport = activeStep.offsetTop < timeline.scrollTop ||
+      activeStep.offsetTop + activeStep.offsetHeight > timeline.scrollTop + timeline.clientHeight;
+    if (outsideViewport) {
+      timeline.scrollTo({
+        top: activeStep.offsetTop - (timeline.clientHeight - activeStep.offsetHeight) / 2,
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      });
+    }
+  }, [replayIndex]);
 
   useEffect(() => () => {
     if (tourTimer.current !== null) window.clearTimeout(tourTimer.current);
@@ -518,6 +539,7 @@ export function WorkflowOrchestrator({
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Workflow could not start.");
       const run = workflowRunSchema.parse(result.run);
+      setReplayIndex(null);
       setSelectedRun(run);
       setRecentRuns((current) => [run, ...current].slice(0, 8));
       setSelectedStepId(run.steps[0]?.id ?? "intake");
@@ -530,6 +552,10 @@ export function WorkflowOrchestrator({
   };
 
   const playRecordedRun = () => {
+    if (selectedRun.source !== "recorded_sample") {
+      setSelectedRun(recordedWorkflowRun);
+      setSelectedStepId(recordedWorkflowRun.steps[0].id);
+    }
     setReplayIndex(0);
     setReplayPaused(false);
   };
@@ -702,20 +728,19 @@ export function WorkflowOrchestrator({
 
             {replayIndex !== null && (
               <div className="workflow-replay-banner" role="status">
-                <Play size={13} /> Recorded replay · no live service is running
+                {replayPaused ? <Pause size={14} /> : <Play size={14} />}
+                <div>{replayPaused ? "Replay paused" : "Recorded replay"}<strong>{displayedSteps[replayIndex]?.label}</strong></div>
                 <span>{Math.min(replayIndex + 1, selectedRun.steps.length)} / {selectedRun.steps.length}</span>
               </div>
             )}
 
-            <ol className="workflow-timeline">
+            <ol className="workflow-timeline" ref={timelineRef} data-replay-paused={(replayIndex !== null && replayPaused) || undefined}>
               {displayedSteps.map((step, index) => {
                 const Icon = stepIcon[step.kind];
                 const isSelected = step.id === selectedStepId;
                 return (
-                  <li key={step.id} className={`state-${step.status} ${isSelected ? "selected" : ""}`}>
+                  <li key={step.id} data-kind={step.kind} className={`state-${step.status} ${isSelected ? "selected" : ""}`}>
                     <button
-                      data-kind={step.kind}
-                      data-approval={step.approvalRequired || undefined}
                       title={step.label}
                       aria-label={`${step.label}, ${formatStatus(step.status)}`}
                       aria-pressed={isSelected}
@@ -732,16 +757,21 @@ export function WorkflowOrchestrator({
                       }}
                     >
                       <span className="workflow-step-index">{String(index + 1).padStart(2, "0")}</span>
-                      <span className="workflow-step-icon"><Icon size={15} aria-hidden="true" /></span>
+                      <span className="workflow-step-icon"><Icon size={19} aria-hidden="true" /></span>
                       <span className="workflow-step-copy">
                         <strong>{step.label}</strong>
-                        {step.approvalRequired && <small><ShieldCheck size={12} aria-hidden="true" /> Human gate</small>}
+                        {step.approvalRequired && <small><ShieldCheck size={12} aria-hidden="true" /> Human approval</small>}
                       </span>
                       <span className="workflow-step-meta">
                         {step.durationMs !== null && <small>{formatDuration(step.durationMs)}</small>}
-                        <b>{formatStatus(step.status)}</b>
+                        <b>
+                          {step.status === "completed" && <Check size={12} aria-hidden="true" />}
+                          {step.status === "running" && <LoaderCircle size={12} aria-hidden="true" />}
+                          {formatStatus(step.status)}
+                        </b>
                       </span>
                     </button>
+                    {index < displayedSteps.length - 1 && <span className="workflow-step-connector" aria-hidden="true" />}
                   </li>
                 );
               })}
@@ -793,7 +823,7 @@ export function WorkflowOrchestrator({
                       <strong>Human approval boundary</strong>
                       <p>This action cannot alter the workspace or send data without a recorded decision.</p>
                     </span>
-                    {selectedRun.source === "recorded_sample" && (
+                    {recorded && selectedStep.status === "completed" && (
                       <em><CheckCircle2 size={12} /> Recorded sample decision</em>
                     )}
                     {selectedRun.source === "user_run" && selectedStep.status === "needs_review" && (
@@ -836,7 +866,7 @@ export function WorkflowOrchestrator({
                   </section>
                 )}
 
-                {selectedStep.kind === "share_draft" && selectedRun.shareDraft && (
+                {selectedStep.kind === "share_draft" && selectedRun.shareDraft && (replayIndex === null || selectedStep.status === "completed") && (
                   <section className="workflow-share-preview">
                     <header><span>Internal share draft</span><Mail size={14} /></header>
                     <strong>{selectedRun.shareDraft.subject}</strong>
@@ -904,6 +934,7 @@ export function WorkflowOrchestrator({
                   key={run.id}
                   className={selectedRun.id === run.id ? "active" : ""}
                   onClick={() => {
+                    setReplayIndex(null);
                     setSelectedRun(run);
                     setSelectedStepId(run.steps[0]?.id ?? "intake");
                   }}

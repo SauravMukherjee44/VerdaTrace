@@ -57,16 +57,30 @@
 }
 .voice-review {
   --voice-accent: #79dab1;
+  --voice-base: #0b201a;
+  --voice-panel: #142f26;
+  --voice-raised: #1a392f;
+  --voice-text: #e5f3ea;
+  --voice-muted: #adc8bb;
+  --voice-border: #3b5c50;
   padding: 14px clamp(12px, 2vw, 24px);
-  border: 1px solid #2f5347;
+  border: 1px solid var(--voice-border);
   border-radius: 16px;
-  background: linear-gradient(120deg, #102e25, #0b201a 70%);
-  color: #e5f3ea;
+  background: linear-gradient(120deg, var(--voice-raised), var(--voice-base) 70%);
+  color: var(--voice-text);
   scroll-margin-top: 100px;
 }
 .voice-review[data-product="case"] { --voice-accent: #aee0c3; }
 .voice-review[data-product="spatial"] { --voice-accent: #9fdded; }
-.voice-review[data-product="workflow"] { --voice-accent: #eed49b; }
+.voice-review[data-product="workflow"] {
+  --voice-accent: #e1d6ff;
+  --voice-base: #202a46;
+  --voice-panel: #26334f;
+  --voice-raised: #354566;
+  --voice-text: #f1edff;
+  --voice-muted: #ccd5e9;
+  --voice-border: #5a6c92;
+}
 .voice-review:is([data-product="case"], [data-product="spatial"]) { margin: 8px 10px; }
 .voice-review-bar {
   display: flex;
@@ -94,24 +108,24 @@
 }
 .voice-review h2, .voice-review h3, .voice-review h4 { margin: 0; color: inherit; line-height: 1.3; }
 .voice-review h2 { font-size: 1.04rem; font-weight: 700; }
-.voice-review p { margin: 6px 0 0; color: #adc8bb; font-size: .9rem; line-height: 1.55; }
+.voice-review p { margin: 6px 0 0; color: var(--voice-muted); font-size: .9rem; line-height: 1.55; }
 .voice-review-identity p { margin-top: 3px; font-size: .85rem; }
 .voice-review-signal {
   gap: 10px;
   min-height: 40px;
   padding: 0 12px;
-  border: 1px solid #375347;
+  border: 1px solid var(--voice-border);
   border-radius: 10px;
-  color: #c5d8ce;
-  background: #092019;
+  color: var(--voice-text);
+  background: var(--voice-base);
   font-size: .82rem;
   font-weight: 600;
 }
 .voice-review-signal[data-signal="listening"], .voice-review-signal[data-signal="speaking"] {
   color: var(--voice-accent);
-  border-color: color-mix(in srgb, var(--voice-accent) 36%, #203b31);
+  border-color: color-mix(in srgb, var(--voice-accent) 36%, var(--voice-border));
 }
-.voice-review-wave { display: inline-flex; height: 24px; align-items: center; gap: 3px; color: #82a198; }
+.voice-review-wave { display: inline-flex; height: 24px; align-items: center; gap: 3px; color: var(--voice-muted); }
 .voice-review-wave i {
   width: 3px;
   height: 16px;
@@ -141,7 +155,7 @@
   border: 1px solid transparent;
   border-radius: 10px;
   background: var(--voice-accent);
-  color: #10291f;
+  color: var(--voice-base);
   font-size: .86rem;
   font-weight: 700;
   text-align: left;
@@ -150,9 +164,9 @@
 .voice-review button:disabled { opacity: .55; }
 .voice-review :is(button, a, input):focus-visible { outline: 2px solid var(--voice-accent); outline-offset: 3px; }
 .voice-review .voice-review-secondary, .voice-review .voice-review-stop {
-  color: #dceee4;
-  border-color: #3b5c50;
-  background: #1a392f;
+  color: var(--voice-text);
+  border-color: var(--voice-border);
+  background: var(--voice-raised);
 }
 .voice-review-secondary[aria-expanded="true"] svg { transform: rotate(180deg); }
 .voice-review-grid {
@@ -166,12 +180,12 @@
   min-width: 0;
   padding: clamp(14px, 2vw, 20px);
   border-radius: 12px;
-  border: 1px solid #345449;
-  background: #142f26;
+  border: 1px solid var(--voice-border);
+  background: var(--voice-panel);
   overflow-wrap: anywhere;
 }
 .voice-review-context {
-  background: radial-gradient(ellipse at top right, color-mix(in srgb, var(--voice-accent) 12%, #112920), #112920 65%);
+  background: radial-gradient(ellipse at top right, color-mix(in srgb, var(--voice-accent) 12%, var(--voice-panel)), var(--voice-panel) 65%);
 }
 .voice-review-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .voice-review-panel-heading :is(small, svg) { color: var(--voice-accent); }
@@ -188,40 +202,40 @@
   overflow: auto;
   margin-top: 12px;
   padding: 10px;
-  border: 1px solid #345449;
+  border: 1px solid var(--voice-border);
   border-radius: 10px;
-  background: #0d231b;
+  background: var(--voice-base);
 }
 .voice-review-log .voice-review-empty { margin: 5px; }
 .voice-review-turn {
   width: fit-content;
   max-width: 92%;
   padding: 8px 10px;
-  border: 1px solid #36594d;
+  border: 1px solid var(--voice-border);
   border-radius: 9px;
-  background: #17372c;
-  color: #ecf8f0;
+  background: var(--voice-panel);
+  color: var(--voice-text);
 }
-.voice-review-turn[data-role="reviewer"] { justify-self: end; background: #21473a; }
+.voice-review-turn[data-role="reviewer"] { justify-self: end; background: var(--voice-raised); }
 .voice-review-turn > strong { color: var(--voice-accent); font-size: .77rem; }
 .voice-review-turn p { margin: 3px 0 0; color: inherit; white-space: pre-wrap; }
 .voice-review-questions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
-.voice-review .voice-review-questions button { color: #daeee4; background: #1a392f; border-color: #3b5c50; font-size: .84rem; }
+.voice-review .voice-review-questions button { color: var(--voice-text); background: var(--voice-raised); border-color: var(--voice-border); font-size: .84rem; }
 .voice-review .voice-review-warning { color: #ffd4a3; }
-.voice-review .voice-review-notice { margin-top: 10px; padding: 9px 12px; border-radius: 8px; background: #1a402f; color: #cceedd; }
+.voice-review .voice-review-notice { margin-top: 10px; padding: 9px 12px; border-radius: 8px; background: var(--voice-raised); color: var(--voice-text); }
 .voice-review form { display: flex; gap: 8px; margin-top: 12px; }
 .voice-review input {
   min-width: 0;
   flex: 1;
   padding: 10px 12px;
-  border: 1px solid #496d5e;
+  border: 1px solid var(--voice-border);
   border-radius: 9px;
-  color: #ecf8f0;
-  background: #0d221a;
+  color: var(--voice-text);
+  background: var(--voice-base);
   font-size: 1rem;
 }
-.voice-review input::placeholder { color: #a1bbae; }
-.voice-review-task { margin-top: 16px; padding-top: 12px; border-top: 1px solid #375347; }
+.voice-review input::placeholder { color: var(--voice-muted); }
+.voice-review-task { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--voice-border); }
 .voice-review-task button { margin-top: 8px; }
 .voice-review-task h4 svg { display: inline; vertical-align: middle; }
 @media (max-width: 760px) {
