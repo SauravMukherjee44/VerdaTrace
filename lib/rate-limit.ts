@@ -1,4 +1,5 @@
 import { isAdminRequest } from "@/lib/admin-auth";
+import { voiceSessionLimits, workflowRunLimits } from "@/lib/usage-limits";
 import {
   getD1Database,
   getNetlifyDatabase,
@@ -15,9 +16,6 @@ const ASSISTANT_LIMIT = 12;
 const ASSISTANT_GLOBAL_LIMIT = 120;
 const SPATIAL_LIMIT = 3;
 const SPATIAL_GLOBAL_LIMIT = 30;
-const WORKFLOW_HOURLY_LIMIT = 2;
-const WORKFLOW_DAILY_LIMIT = 10;
-const WORKFLOW_GLOBAL_HOURLY_LIMIT = 20;
 
 type CounterResult = {
   allowed: boolean;
@@ -175,8 +173,8 @@ export async function checkAssistantRateLimit(
 export async function checkVoiceRateLimit(request: Request) {
   return checkRateLimit(request, {
     windowMs: WINDOW_MS,
-    limit: 6,
-    globalLimit: 60,
+    limit: voiceSessionLimits.hourly,
+    globalLimit: voiceSessionLimits.globalHourly,
     namespace: "voice-session",
   });
 }
@@ -220,14 +218,14 @@ export async function checkWorkflowRateLimit(request: Request, ownerId?: string)
 
   const hourly = await checkRateLimit(request, {
     windowMs: WINDOW_MS,
-    limit: WORKFLOW_HOURLY_LIMIT,
-    globalLimit: WORKFLOW_GLOBAL_HOURLY_LIMIT,
+    limit: workflowRunLimits.hourly,
+    globalLimit: workflowRunLimits.globalHourly,
     namespace: "workflow-hour",
     subjectHash: ownerId ? await hashStableValue(`workflow:${ownerId}`) : undefined,
   });
   const daily = await checkRateLimit(request, {
     windowMs: 24 * WINDOW_MS,
-    limit: WORKFLOW_DAILY_LIMIT,
+    limit: workflowRunLimits.daily,
     namespace: "workflow-day",
     subjectHash: ownerId ? await hashStableValue(`workflow:${ownerId}`) : undefined,
   });

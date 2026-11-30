@@ -22,7 +22,11 @@ export async function POST(request: Request) {
   const limit = await checkVoiceRateLimit(request);
   const headers = rateLimitHeaders(limit);
   if (!limit.allowed) {
-    return NextResponse.json({ error: "The voice demo has reached its session limit. Try again later." }, { status: 429, headers });
+    const minutes = Math.ceil(limit.retryAfterSeconds / 60);
+    return NextResponse.json(
+      { error: `Voice Review has reached its hourly session limit. Try again in ${minutes} minute${minutes === 1 ? "" : "s"}.` },
+      { status: 429, headers: { ...headers, "retry-after": String(limit.retryAfterSeconds) } },
+    );
   }
   const ticket = await new SignJWT({ origin, product })
     .setProtectedHeader({ alg: "HS256" })

@@ -54,6 +54,7 @@ import {
   type WorkflowStepRun,
 } from "@/lib/workflow";
 import { VoiceReview, type WorkspaceVoiceAction } from "./demo/VoiceReview";
+import { workflowRunLimits } from "@/lib/usage-limits";
 
 type PilotSession = {
   authenticated: boolean;
@@ -745,7 +746,10 @@ export function WorkflowOrchestrator({
 
             <div className="workflow-quota-card">
               <Gauge size={15} />
-              <span><strong>{session.authenticated ? "2 runs / hour" : "Demo replay"}</strong><small>{session.authenticated ? "10 daily · one active" : "Replay does not consume quota"}</small></span>
+              <span>
+                <strong>{session.authenticated ? `${workflowRunLimits.hourly} runs / hour` : "Demo replay"}</strong>
+                <small>{session.authenticated ? `${workflowRunLimits.daily} daily · one active` : "Replay does not consume quota"}</small>
+              </span>
             </div>
           </aside>
 
