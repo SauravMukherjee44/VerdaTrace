@@ -173,7 +173,7 @@ export function EarthIntelligence({ voiceGateway, voiceRequiresTicket }: { voice
 
   const bestBaseline = result?.baseline?.scenes.find((scene) => scene.observedPercent >= EARTH_METHOD.latestSceneMinCoverage);
   return (
-    <div className="earth-workspace">
+    <div className="earth-workspace" data-method={EARTH_METHOD.version}>
       <header className="earth-heading">
         <div>
           <a href="/demo/spatial-evidence">Spatial Evidence</a>
@@ -207,7 +207,7 @@ export function EarthIntelligence({ voiceGateway, voiceRequiresTicket }: { voice
               {busy ? "Checking recent scenes and the previous year’s matching window." : result ? (
                 result.status === "measured" ? "Same-season comparison ready." :
                 result.status === "no_recent_observation" ? "No recent scene met the minimum usable coverage." :
-                "Joint usable coverage is too low for a change result."
+                "Neither change signal met the minimum assessable coverage."
               ) : "Refresh to check the latest eligible scene."}
             </p>
             {result && <>
@@ -217,13 +217,14 @@ export function EarthIntelligence({ voiceGateway, voiceRequiresTicket }: { voice
                 <div><dt>Latest scene coverage</dt><dd>{result.latest ? `${result.latest.observedPercent.toFixed(1)}%` : "Unavailable"}</dd></div>
                 <div><dt>Joint usable coverage</dt><dd>{result.baseline ? `${result.pairedCoverage.toFixed(1)}%` : "Unavailable"}</dd></div>
               </dl>
-              {result.status === "measured" && <div className="earth-signals">
-                <div><i className="earth-woody" /><div><span>Possible woody-cover decline</span><strong>{result.woodyCoverLossHa?.toFixed(2)} ha</strong></div></div>
-                <div><i className="earth-bare" /><div><span>Possible new bare ground</span><strong>{result.newBareGroundHa?.toFixed(2)} ha</strong></div></div>
+              {result.baseline && <div className="earth-signals">
+                <div><i className="earth-woody" /><div><span>Possible woody-cover decline</span><strong>{result.woodyCoverLossHa === null ? "Uncertain" : `${result.woodyCoverLossHa.toFixed(2)} ha`}</strong><span>{result.woodyAssessablePercent.toFixed(0)}% assessable</span></div></div>
+                <div><i className="earth-bare" /><div><span>Possible new bare ground</span><strong>{result.newBareGroundHa === null ? "Uncertain" : `${result.newBareGroundHa.toFixed(2)} ha`}</strong><span>{result.bareAssessablePercent.toFixed(0)}% assessable</span></div></div>
               </div>}
               <details className="earth-provenance">
                 <summary>Source scenes and method</summary>
-                <p>Median Dynamic World class probabilities, {EARTH_METHOD.windowDays}-day matching windows, {EARTH_METHOD.minObservations}+ observations per pixel, and a {EARTH_METHOD.confidence} class probability threshold. Only eligible pixels in both periods count. Signal areas can overlap.</p>
+                <p>Method {result.methodVersion}. Source KML fingerprint <code>{earthParcel.sourceFileSha256}</code>.</p>
+                <p>{EARTH_METHOD.windowDays}-day matching windows with at least {EARTH_METHOD.minObservations} valid observations per pixel in each period. Median signal probability at or above {EARTH_METHOD.confidence} means present, and at or below {(1 - EARTH_METHOD.confidence).toFixed(2)} means absent. Trees and scrub are grouped as woody cover. Each signal needs {EARTH_METHOD.minCommonCoverage}% assessable coverage. Signal areas can overlap.</p>
                 {([["Recent", result.recent], ["Baseline", result.baseline]] as const).map(([label, period]) => period && (
                   <div key={String(label)}>
                     <strong>{String(label)} · {period.start} to {period.endExclusive} (exclusive)</strong>
@@ -261,9 +262,10 @@ export function EarthIntelligence({ voiceGateway, voiceRequiresTicket }: { voice
 
 function summarize(result: EarthResult) {
   return {
-    evidenceId: result.id, status: result.status, checkedAt: result.checkedAt, latest: result.latest,
+    evidenceId: result.id, methodVersion: result.methodVersion, status: result.status, checkedAt: result.checkedAt, latest: result.latest,
     baseline: result.baseline && { start: result.baseline.start, endExclusive: result.baseline.endExclusive, sceneCount: result.baseline.scenes.length },
     pairedCoverage: result.pairedCoverage, woodyCoverLossHa: result.woodyCoverLossHa, newBareGroundHa: result.newBareGroundHa,
+    woodyAssessablePercent: result.woodyAssessablePercent, bareAssessablePercent: result.bareAssessablePercent,
     condition: earthParcel.clause, duty: earthParcel.duty, parcel: earthParcel.name, approvalUrl: earthParcel.approvalUrl,
   };
 }

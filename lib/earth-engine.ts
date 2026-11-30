@@ -693,12 +693,15 @@ export async function refreshEarthIntelligence(): Promise<EarthResult> {
   const latest = usable.find((scene) => scene.observedPercent >= EARTH_METHOD.latestSceneMinCoverage) ?? null;
   const empty: EarthResult = {
     id: crypto.randomUUID(),
+    methodVersion: EARTH_METHOD.version,
     checkedAt: checkedAt.toISOString(),
     status: "no_recent_observation",
     latest,
     recent: { start: dateOnly(recentLookback), endExclusive: dateOnly(recentEnd), scenes: usable },
     baseline: null,
     pairedCoverage: 0,
+    woodyAssessablePercent: 0,
+    bareAssessablePercent: 0,
     woodyCoverLossHa: null,
     newBareGroundHa: null,
     tiles: null,
@@ -741,43 +744,61 @@ export async function refreshEarthIntelligence(): Promise<EarthResult> {
     return { ...insufficient, tiles: { latest: latestTile, baseline: baselineTile, change: null } };
   }
 
-  const bands = spatialClassDefinitions.map(({ id }) => id);
-  function classified(period: typeof recent) {
-    const source = collection.filter(ee.Filter.inList("system:index", period.scenes.map(({ id }) => id))).select(bands);
-    const probabilities = source.median();
-    const eligible = source.select("trees").count().gte(EARTH_METHOD.minObservations)
-      .and(probabilities.reduce(ee.Reducer.max()).gte(EARTH_METHOD.confidence));
-    return probabilities.toArray().arrayArgmax().arrayGet([0]).updateMask(eligible);
+  function probabilitiesFor(period: typeof recent) {
+    const source = collection.filter(ee.Filter.inList("system:index", period.scenes.map(({ id }) => id)));
+    const probabilities = source.map((image: any) => ee.Image.cat([
+      image.select(["trees", "shrub_and_scrub"]).reduce(ee.Reducer.sum()).rename("woody"),
+      image.select("bare"),
+    ])).median();
+    return {
+      probabilities,
+      observed: source.select("bare").count().gte(EARTH_METHOD.minObservations),
+    };
   }
 
-  const before = classified(baseline);
-  const now = classified(recent);
-  const paired = before.mask().and(now.mask());
-  const woody = (label: any) => label.eq(bands.indexOf("trees")).or(label.eq(bands.indexOf("shrub_and_scrub")));
-  const woodyLoss = woody(before).and(woody(now).not()).updateMask(paired);
-  const bareIndex = bands.indexOf("bare");
-  const newBare = before.neq(bareIndex).and(now.eq(bareIndex)).updateMask(paired);
+  const before = probabilitiesFor(baseline);
+  const now = probabilitiesFor(recent);
+  const paired = before.observed.and(now.observed);
+  const high = EARTH_METHOD.confidence;
+  const low = 1 - high;
+  const woodyBefore = before.probabilities.select("woody");
+  const woodyNow = now.probabilities.select("woody");
+  const bareBefore = before.probabilities.select("bare");
+  const bareNow = now.probabilities.select("bare");
+  const decisive = (probability: any) => probability.gte(high).or(probability.lte(low));
+  const woodyAssessable = paired.and(decisive(woodyBefore)).and(decisive(woodyNow));
+  const bareAssessable = paired.and(decisive(bareBefore)).and(decisive(bareNow));
+  const woodyLoss = woodyBefore.gte(high).and(woodyNow.lte(low)).updateMask(paired);
+  const newBare = bareBefore.lte(low).and(bareNow.gte(high)).updateMask(paired);
   const [metrics, [latestTile, baselineTile]] = await Promise.all([
     evaluate<Record<string, number | null>>(ee.Image.cat([
       pixelArea.updateMask(paired).rename("paired"),
+      pixelArea.updateMask(woodyAssessable).rename("woody_assessable"),
+      pixelArea.updateMask(bareAssessable).rename("bare_assessable"),
       pixelArea.updateMask(woodyLoss).rename("woody"),
       pixelArea.updateMask(newBare).rename("bare"),
     ]).reduceRegion(region)),
     sourceTiles(),
   ]);
   const pairedCoverage = cover(finiteArea(metrics.paired));
-  if (pairedCoverage < EARTH_METHOD.minCommonCoverage) {
-    return { ...insufficient, pairedCoverage, tiles: { latest: latestTile, baseline: baselineTile, change: null } };
+  const woodyAssessablePercent = cover(finiteArea(metrics.woody_assessable));
+  const bareAssessablePercent = cover(finiteArea(metrics.bare_assessable));
+  const meetsWoodyCoverage = woodyAssessablePercent >= EARTH_METHOD.minCommonCoverage;
+  const meetsBareCoverage = bareAssessablePercent >= EARTH_METHOD.minCommonCoverage;
+  const coverage = { pairedCoverage, woodyAssessablePercent, bareAssessablePercent };
+  if (!meetsWoodyCoverage && !meetsBareCoverage) {
+    return { ...insufficient, ...coverage, tiles: { latest: latestTile, baseline: baselineTile, change: null } };
   }
-  const flags = woodyLoss.add(newBare.multiply(2));
+  const flags = woodyLoss.unmask(0).multiply(Number(meetsWoodyCoverage))
+    .add(newBare.unmask(0).multiply(2 * Number(meetsBareCoverage)));
   const map = flags.updateMask(flags.gt(0)).clip(geometry).visualize({
     min: 1, max: 3, palette: ["#d83b85", "#f7bc49", "#846cff"], forceRgbOutput: true,
   });
   const change = await signedEarthTileUrl(map, expiresAt, secret);
   return {
-    ...insufficient, status: "measured", pairedCoverage,
-    woodyCoverLossHa: finiteArea(metrics.woody) / 10_000,
-    newBareGroundHa: finiteArea(metrics.bare) / 10_000,
+    ...insufficient, status: "measured", ...coverage,
+    woodyCoverLossHa: meetsWoodyCoverage ? finiteArea(metrics.woody) / 10_000 : null,
+    newBareGroundHa: meetsBareCoverage ? finiteArea(metrics.bare) / 10_000 : null,
     tiles: { latest: latestTile, baseline: baselineTile, change },
   };
 }

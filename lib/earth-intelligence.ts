@@ -19,7 +19,7 @@ export const earthParcel = {
 
 export const EARTH_METHOD = {
   collection: "GOOGLE/DYNAMICWORLD/V1",
-  version: "paired-season-v1",
+  version: "paired-season-v2",
   windowDays: 45,
   scale: 10,
   confidence: 0.55,
@@ -34,12 +34,15 @@ const tile = z.string().startsWith("/api/spatial/tiles/");
 
 export const earthResultSchema = z.object({
   id: z.string().uuid(),
+  methodVersion: z.literal(EARTH_METHOD.version),
   checkedAt: z.string().datetime(),
   status: z.enum(["measured", "insufficient_coverage", "no_recent_observation"]),
   latest: scene.nullable(),
   recent: period.nullable(),
   baseline: period.nullable(),
   pairedCoverage: z.number().min(0).max(100),
+  woodyAssessablePercent: z.number().min(0).max(100),
+  bareAssessablePercent: z.number().min(0).max(100),
   woodyCoverLossHa: z.number().nonnegative().nullable(),
   newBareGroundHa: z.number().nonnegative().nullable(),
   tiles: z.object({ latest: tile, baseline: tile.nullable(), change: tile.nullable() }).nullable(),
@@ -56,8 +59,9 @@ export const earthInspectionDraftSchema = z.object({
 export function buildEarthInspectionDraft(result: EarthResult, focus: "both" | "woody" | "bare") {
   const recentDate = result.latest?.date.slice(0, 10);
   const signal = focus === "woody" ? "possible woody-cover decline" : focus === "bare" ? "possible expansion of bare ground" : "possible woody-cover decline and expansion of bare ground";
+  const describeArea = (ha: number | null) => ha === null ? "insufficient confidence" : `${ha.toFixed(2)} ha`;
   const observations = result.status === "measured" && result.baseline
-    ? `Review ${signal} against the same-season baseline ${result.baseline.start} to ${result.baseline.endExclusive} (end exclusive). Joint usable coverage: ${result.pairedCoverage.toFixed(1)}%. Candidate areas: ${result.woodyCoverLossHa?.toFixed(2)} ha woody-cover decline, ${result.newBareGroundHa?.toFixed(2)} ha new bare ground.`
+    ? `Review ${signal} against the same-season baseline ${result.baseline.start} to ${result.baseline.endExclusive} (end exclusive). Joint usable coverage: ${result.pairedCoverage.toFixed(1)}%. Possible woody-cover decline: ${describeArea(result.woodyCoverLossHa)}. Possible new bare ground: ${describeArea(result.newBareGroundHa)}.`
     : "The satellite evidence is inconclusive. Check parcel coverage and request additional imagery or field observations.";
   return earthInspectionDraftSchema.parse({
     evidenceId: result.id,
@@ -65,7 +69,7 @@ export function buildEarthInspectionDraft(result: EarthResult, focus: "both" | "
       `Prepare a field inspection for ${earthParcel.name}, ${earthParcel.location} (${earthParcel.projectId}).`,
       recentDate ? `Latest usable observation: ${recentDate} (Dynamic World scene ${result.latest?.id}). ${observations}` : observations,
       `Review ${earthParcel.clause}. Confirm plantation progress and ground cover in the field, and attach dated, georeferenced notes or photos. Treat satellite classifications as review signals.`,
-      `Source: ${earthParcel.sourceUrl}\nApproval: ${earthParcel.approvalUrl}\nEvidence refresh: ${result.id}`,
+      `Source: ${earthParcel.sourceUrl}\nApproval: ${earthParcel.approvalUrl}\nEvidence refresh: ${result.id} (${result.methodVersion})`,
     ].join("\n\n"),
   });
 }
