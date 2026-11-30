@@ -32,9 +32,11 @@ const defaultSession: SessionState = {
 export function SiteHeader({
   demoContext = false,
   tone = "default",
+  currentPage,
 }: {
   demoContext?: boolean;
   tone?: "default" | "cinematic" | "overlay";
+  currentPage?: "demo";
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
@@ -138,6 +140,7 @@ export function SiteHeader({
 
         <nav className="cc-nav" aria-label="Primary navigation">
           <a href="/#products">Products</a>
+          <a href="/demo" aria-current={currentPage === "demo" ? "page" : undefined}>Demo</a>
           <a href="/#governance">Governance</a>
           <a href="/research">Research</a>
           <a href="/contact">Contact</a>
@@ -266,6 +269,7 @@ export function SiteHeader({
           <button
             className="cc-menu"
             aria-label="Toggle site navigation"
+            aria-expanded={mobileOpen}
             onClick={() => setMobileOpen((current) => !current)}
           >
             {mobileOpen ? <X size={19} /> : <Menu size={19} />}
@@ -286,8 +290,8 @@ export function SiteHeader({
             <a href="/contact" onClick={() => setMobileOpen(false)}>
               Contact
             </a>
-            <a href="/demo" onClick={() => setMobileOpen(false)}>
-              Open public demo
+            <a href="/demo" aria-current={currentPage === "demo" ? "page" : undefined} onClick={() => setMobileOpen(false)}>
+              Demo
             </a>
             <button
               onClick={() => {

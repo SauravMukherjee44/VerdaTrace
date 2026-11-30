@@ -2686,7 +2686,8 @@
   transition: right 180ms ease;
 }
 
-.cc-nav a:hover::after {
+.cc-nav a:hover::after,
+.cc-nav a[aria-current="page"]::after {
   right: 0;
 }
 

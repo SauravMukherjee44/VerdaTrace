@@ -302,36 +302,108 @@
 }
 
 .demo-walkthrough {
+  --theater-edge: clamp(16px, 3.2vw, 64px);
   display: grid;
-  grid-template-columns: minmax(260px, .72fr) minmax(0, 1.42fr);
-  align-items: center;
-  gap: clamp(24px, 4vw, 54px);
-  padding: clamp(24px, 4vw, 52px);
-  margin-bottom: clamp(46px, 7vw, 92px);
-  color: #f3f5e9;
-  background: radial-gradient(ellipse at 86% 0%, #335b49, transparent 66%), #142c24;
-  border-radius: 24px;
+  justify-items: center;
+  gap: clamp(16px, 2vw, 24px);
+  padding: clamp(22px, 2.2vw, 34px) var(--theater-edge) clamp(28px, 4vw, 50px);
+  color: #f6f9ef;
+  background: radial-gradient(ellipse at 50% 0%, #193d32 0%, #0b241d 42%, #071b16 100%);
 }
-.demo-walkthrough h1 { margin: 12px 0 16px; font-size: clamp(3rem, 5vw, 5.2rem); }
-.demo-walkthrough-kicker { color: #abdfc1; font-size: .83rem; font-weight: 700; }
-.demo-walkthrough-copy p { max-width: 39ch; color: #d7e4db; line-height: 1.55; }
-.demo-walkthrough-jump { display: inline-block; margin-top: 10px; color: #ceefda; text-underline-offset: .25em; font-weight: 650; }
+.demo-walkthrough-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 24px;
+  width: min(100%, 1560px);
+}
+.demo-walkthrough-heading h1 {
+  margin: 0;
+  font: 400 clamp(2.1rem, 3.4vw, 3.1rem)/1 var(--font-instrument-serif), Georgia, serif;
+  letter-spacing: -.02em;
+}
+.demo-walkthrough-heading p { margin: 0; color: #c5ddd2; font-size: clamp(.86rem, 1.4vw, 1rem); }
+.demo-walkthrough-stage {
+  position: relative;
+  width: min(100%, 1560px, max(650px, calc(159svh - 278px)));
+  isolation: isolate;
+  aspect-ratio: 320 / 201;
+  border: 1px solid #a0b7aa6b;
+  border-radius: clamp(10px, 1.5vw, 20px);
+  background: #071611;
+  box-shadow: 0 26px 70px #0005;
+}
 .demo-walkthrough-video {
   display: block;
   width: 100%;
-  height: auto;
-  aspect-ratio: 16 / 9;
-  border: 1px solid #b5e2c552;
-  border-radius: 14px;
-  background: #0a1a15;
-  box-shadow: 0 20px 48px #071b1380;
+  height: 100%;
+  border-radius: inherit;
+  background: #071611;
+  object-fit: contain;
+  object-position: center;
 }
+.demo-walkthrough-video:fullscreen { border-radius: 0; object-fit: contain; }
+.demo-walkthrough-play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  border-radius: inherit;
+  color: #f7fbf4;
+  background: linear-gradient(#081f173e, #081f175a);
+  cursor: pointer;
+}
+.demo-walkthrough-play-card {
+  display: grid;
+  justify-items: center;
+  gap: clamp(3px, 1vw, 9px);
+  max-width: 100%;
+  padding: clamp(9px, 2vw, 23px) clamp(13px, 3vw, 36px);
+  border: 1px solid #c5ead272;
+  border-radius: clamp(12px, 2vw, 23px);
+  background: #0e2a22f5;
+  box-shadow: 0 12px 36px #0005;
+  transition: background-color 160ms ease;
+}
+.demo-walkthrough-play:hover .demo-walkthrough-play-card { background: #173f31; }
+.demo-walkthrough-play-icon {
+  display: grid;
+  width: clamp(30px, 4vw, 54px);
+  height: clamp(30px, 4vw, 54px);
+  place-items: center;
+  border-radius: 50%;
+  background: #b8e2c5;
+  color: #102f23;
+}
+.demo-walkthrough-play-icon svg { width: 48%; translate: 1px; }
+.demo-walkthrough-play-card strong { font-size: clamp(.98rem, 2.2vw, 1.6rem); }
+.demo-walkthrough-play-card > span:last-child { color: #c5e0d1; font-size: clamp(.69rem, 1.25vw, .88rem); }
+.demo-walkthrough-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid #93bda56b;
+  border-radius: 999px;
+  color: #dcefe3;
+  font-size: .9rem;
+  font-weight: 650;
+}
+.demo-walkthrough-jump:hover { background: #234d3d; }
+.demo-walkthrough :is(button, a, video):focus-visible { outline: 3px solid #b8e2c5; outline-offset: 4px; }
+.demo-walkthrough-fallback { margin: 0; text-align: center; }
+.demo-walkthrough-fallback a { text-decoration: underline; }
 #interactive-demos { scroll-margin-top: 100px; }
 .product-demos-heading h2 {
   margin: 0 0 14px;
   font: 400 clamp(2.7rem, 5vw, 4.6rem)/.99 var(--font-instrument-serif), Georgia, serif;
   letter-spacing: -.025em;
 }
-@media (max-width: 850px) {
-  .demo-walkthrough { grid-template-columns: minmax(0, 1fr); }
+@media (prefers-reduced-motion: reduce) {
+  .demo-walkthrough-play-card { transition: none; }
 }
