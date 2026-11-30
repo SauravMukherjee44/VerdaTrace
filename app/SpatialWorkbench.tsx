@@ -224,10 +224,15 @@ function setAnalysisLayer(
   kind: LayerMode,
   opacity: number,
 ) {
+  const layer = result && layerFor(result, year, kind);
+  const source = map.getStyle().sources["analysis-raster"];
+  const rasterOpacity = kind === "land_cover" ? opacity : 1;
+  if (layer && source?.type === "raster" && source.tiles?.[0] === layer.tileUrl) {
+    map.setPaintProperty("analysis-raster", "raster-opacity", rasterOpacity);
+    return;
+  }
   removeAnalysisLayer(map);
-  if (!result) return;
-  const layer = layerFor(result, year, kind);
-  if (!layer) return;
+  if (!result || !layer) return;
   map.addSource("analysis-raster", {
     type: "raster",
     tiles: [layer.tileUrl],
@@ -240,7 +245,7 @@ function setAnalysisLayer(
       type: "raster",
       source: "analysis-raster",
       paint: {
-        "raster-opacity": kind === "land_cover" ? opacity : 1,
+        "raster-opacity": rasterOpacity,
         "raster-fade-duration": 0,
       },
     },
@@ -344,6 +349,9 @@ export function SpatialWorkbench({
   const [insightError, setInsightError] = useState("");
   const [tasksQueued, setTasksQueued] = useState(false);
   const [tileSessionExpired, setTileSessionExpired] = useState(false);
+  const hasAnnualTiles = Boolean(
+    result && result.id !== demoSpatialAnalysisSnapshot.id && !tileSessionExpired,
+  );
   const [spatialLimit, setSpatialLimit] = useState(SPATIAL_RATE_LIMIT);
   const [spatialRemaining, setSpatialRemaining] = useState(SPATIAL_RATE_LIMIT);
   const [spatialResetAt, setSpatialResetAt] = useState(0);
@@ -669,26 +677,32 @@ export function SpatialWorkbench({
       [baselineMap.current, activeBaselineYear],
       [currentMap.current, activeCurrentYear],
     ];
-    entries.forEach(([map, year]) => {
-      if (!map) return;
-      const update = () =>
+    const pending: Array<() => void> = [];
+    for (const [map, year] of entries) {
+      if (!map) continue;
+      const update = () => {
         setAnalysisLayer(
           map,
-          tileSessionExpired ? null : result,
+          hasAnnualTiles ? result : null,
           year,
           layerMode,
           opacity,
         );
-      if (map.isStyleLoaded()) update();
-      else map.once("load", update);
-    });
+      };
+      if (map.getLayer("world-imagery")) update();
+      else {
+        map.once("load", update);
+        pending.push(() => map.off("load", update));
+      }
+    }
+    return () => pending.forEach((cancel) => cancel());
   }, [
     baselineYear,
     currentYear,
     layerMode,
     opacity,
     result,
-    tileSessionExpired,
+    hasAnnualTiles,
   ]);
 
   useEffect(() => {
@@ -955,7 +969,7 @@ export function SpatialWorkbench({
         result.confidenceThreshold !== confidenceThreshold),
   );
   const overlayClip =
-    !result || compareMode === "baseline"
+    !hasAnnualTiles || compareMode === "baseline"
       ? "inset(0 0 0 100%)"
       : compareMode === "current"
         ? "inset(0)"
@@ -985,7 +999,9 @@ export function SpatialWorkbench({
         if (layer !== undefined && layer !== "satellite" && layer !== "land_cover") return { error: "Unknown map layer." };
         if (view !== undefined && view !== "baseline" && view !== "swipe" && view !== "current") return { error: "Unknown comparison view." };
         if (!layer && !view) return { error: "Choose a map layer or comparison view." };
-        if (layer === "land_cover" && !result) return { error: "Land cover requires a measured comparison." };
+        if ((layer === "land_cover" || view) && !hasAnnualTiles) {
+          return { error: "The map is showing a satellite overview. Recompute with Earth Engine to load the annual layers." };
+        }
         if (layer) setLayerMode(layer);
         if (view) setCompareMode(view);
         return { message: "Map view updated.", layer: layer ?? layerMode, view: view ?? compareMode, tileSessionExpired };
@@ -1141,24 +1157,29 @@ export function SpatialWorkbench({
                   <span>
                     <strong>True colour</strong>
                     <small>
-                      {result
+                      {hasAnnualTiles
                         ? "Sentinel-2 annual median"
                         : "Satellite overview · Esri"}
                     </small>
                   </span>
                 </button>
                 <button
-                  className={layerMode === "land_cover" ? "active" : ""}
-                  disabled={!result}
-                  onClick={() => setLayerMode("land_cover")}
+                  className={hasAnnualTiles && layerMode === "land_cover" ? "active" : ""}
+                  disabled={!hasAnnualTiles && (!geometry || quotaExhausted || uploadPhase === "processing")}
+                  onClick={() => {
+                    if (hasAnnualTiles) setLayerMode("land_cover");
+                    else rerunAnalysis();
+                  }}
                 >
                   <Layers3 size={15} />
                   <span>
                     <strong>Land cover</strong>
                     <small>
-                      {result
+                      {hasAnnualTiles
                         ? "Dynamic World · 10 m"
-                        : "Available after live analysis"}
+                        : geometry
+                          ? "Recompute to load annual layers"
+                          : "Upload a boundary to compute"}
                     </small>
                   </span>
                 </button>
@@ -1174,7 +1195,7 @@ export function SpatialWorkbench({
                   max="1"
                   step="0.05"
                   value={opacity}
-                  disabled={!result || layerMode !== "land_cover"}
+                  disabled={!hasAnnualTiles || layerMode !== "land_cover"}
                   onChange={(event) => setOpacity(Number(event.target.value))}
                 />
               </label>
@@ -1358,40 +1379,33 @@ export function SpatialWorkbench({
               >
                 <div ref={currentContainer} className="spatial-map-current" />
               </div>
-              {compareMode === "swipe" && (
+              {hasAnnualTiles && compareMode === "swipe" && (
                 <div
-                  className={`spatial-swipe-line ${result ? "" : "is-disabled"}`}
+                  className="spatial-swipe-line"
                   style={{ left: `${swipe}%` }}
                   role="slider"
-                  tabIndex={result ? 0 : -1}
+                  tabIndex={0}
                   aria-label="Drag to compare baseline and current imagery"
                   aria-valuemin={8}
                   aria-valuemax={92}
                   aria-valuenow={Math.round(swipe)}
-                  aria-disabled={!result}
                   onPointerDown={(event) => {
-                    if (!result) return;
                     event.preventDefault();
                     event.currentTarget.setPointerCapture(event.pointerId);
                     updateSwipeFromClientX(event.clientX);
                   }}
                   onPointerMove={(event) => {
-                    if (
-                      result &&
-                      event.currentTarget.hasPointerCapture(event.pointerId)
-                    ) {
+                    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
                       updateSwipeFromClientX(event.clientX);
                     }
                   }}
                   onPointerUp={(event) => {
-                    if (!result) return;
                     updateSwipeFromClientX(event.clientX);
                     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
                       event.currentTarget.releasePointerCapture(event.pointerId);
                     }
                   }}
                   onKeyDown={(event) => {
-                    if (!result) return;
                     if (event.key === "ArrowLeft") {
                       event.preventDefault();
                       setSwipe((value) => Math.max(8, value - 2));
@@ -1413,10 +1427,9 @@ export function SpatialWorkbench({
                   <span>
                     <ArrowLeftRight size={15} />
                   </span>
-                  {!result && <small>Upload boundary to compare</small>}
                 </div>
               )}
-              {result && (
+              {hasAnnualTiles && (
                 <>
                   <div className="spatial-year-stamp baseline">
                     <small>Baseline</small>
@@ -1428,26 +1441,15 @@ export function SpatialWorkbench({
                   </div>
                 </>
               )}
-              {!geometry && !result && (
+              {!hasAnnualTiles && uploadPhase !== "processing" && (
                 <div className="spatial-map-empty">
                   <Satellite size={21} />
                   <span>
-                    <strong>Real satellite overview</strong>
+                    <strong>Satellite overview</strong>
                     <small>
-                      Approximate documented project area · parcel statistics
-                      disabled
-                    </small>
-                  </span>
-                </div>
-              )}
-              {result && !geometry && (
-                <div className="spatial-map-empty">
-                  <FileCheck2 size={21} />
-                  <span>
-                    <strong>Saved analysis restored</strong>
-                    <small>
-                      Statistics remain available · upload the boundary again
-                      to recompute
+                      {geometry
+                        ? "Run a comparison to load the annual overlays."
+                        : "Upload a boundary to run an annual comparison."}
                     </small>
                   </span>
                 </div>
@@ -1463,7 +1465,7 @@ export function SpatialWorkbench({
                   </div>
                 </div>
               )}
-              {result && layerMode === "land_cover" && (
+              {hasAnnualTiles && layerMode === "land_cover" && (
                 <div className="spatial-legend">
                   {spatialClassDefinitions.map((item) => (
                     <span key={item.id}>
@@ -1481,7 +1483,7 @@ export function SpatialWorkbench({
                   <button
                     key={mode}
                     className={compareMode === mode ? "active" : ""}
-                    disabled={!result}
+                    disabled={!hasAnnualTiles}
                     onClick={() => setCompareMode(mode)}
                   >
                     {mode === "swipe" ? <FoldHorizontal size={13} /> : null}
@@ -1515,7 +1517,7 @@ export function SpatialWorkbench({
                 min="8"
                 max="92"
                 value={swipe}
-                disabled={!result || compareMode !== "swipe"}
+                disabled={!hasAnnualTiles || compareMode !== "swipe"}
                 onChange={(event) => setSwipe(Number(event.target.value))}
                 aria-label="Comparison swipe position"
               />
