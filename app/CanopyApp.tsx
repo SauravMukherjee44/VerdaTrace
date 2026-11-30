@@ -1468,8 +1468,9 @@ export function CanopyApp({
               <InspectionTab tasks={inspectionTasks} />
             )}
             {tab === "documents" && <DocumentsTab />}
-            {tab === "agent" && (
+            <div hidden={tab !== "agent"}>
               <AgentTab
+                active={tab === "agent"}
                 messages={chatMessages}
                 input={chatInput}
                 setInput={setChatInput}
@@ -1477,7 +1478,7 @@ export function CanopyApp({
                 ask={askAssistant}
                 events={agentEvents}
               />
-            )}
+            </div>
             </div>
           </div>
         </div>
@@ -2641,6 +2642,7 @@ function AssistantSuggestions({
 }
 
 function AgentTab({
+  active,
   messages,
   input,
   setInput,
@@ -2648,6 +2650,7 @@ function AgentTab({
   ask,
   events,
 }: {
+  active: boolean;
   messages: ChatMessage[];
   input: string;
   setInput: (value: string) => void;
@@ -2693,6 +2696,13 @@ function AgentTab({
       window.speechSynthesis?.cancel();
     };
   }, []);
+
+  useEffect(() => {
+    if (!active && recognitionRef.current) {
+      recognitionRef.current.abort();
+      recognitionRef.current = null;
+    }
+  }, [active]);
 
   useEffect(() => {
     if (
