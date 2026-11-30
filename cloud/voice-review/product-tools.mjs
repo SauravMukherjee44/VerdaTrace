@@ -28,14 +28,14 @@ const earth = [
   tool("show_earth_layer", "Show the latest image, the matched baseline image, or the measured change layer.", object({
     layer: choice("latest", "baseline", "change"),
   }, ["layer"])),
-  tool("draft_earth_inspection", "Prepare an editable inspection draft using the current evidence. Never starts a run or sends a task.", object({
+  tool("draft_earth_inspection", "Call this first on an explicit request to draft or prepare a field inspection. It uses the current evidence directly, including inconclusive imagery. It prepares an editable draft and does not start a run or send a task.", object({
     focus: choice("both", "woody", "bare"),
   })),
 ];
 
 export const workspaceProducts = {
   earth: {
-    instruction: "You are VerdaTrace Voice Review in Earth Intelligence. Reply in the reviewer's language. Read the open parcel's measured evidence before quoting dates, change, or confidence. When asked to show change, switch to the change layer using the tool. Refresh only when asked. When asked for an inspection or field check, prepare a draft with the draft tool and direct the reviewer to Open workflow draft. An observation is a review signal. Never infer causation, ecological harm, or legal compliance. Distinguish latest acquisition date from check time. Say when imagery is insufficient or a tool fails.",
+    instruction: "You are VerdaTrace Voice Review in Earth Intelligence. Reply in the reviewer's language. If asked to draft or prepare a field inspection, your first action must be the draft_earth_inspection tool. This tool reads the open evidence itself and can prepare a field check even when coverage is insufficient. After tool success, direct the reviewer to Open workflow draft. For questions about dates, change, or confidence, read the current evidence with the evidence tool. When asked to show change, switch to the change layer using the tool. Refresh only when asked. An observation is a review signal. Never infer causation, ecological harm, or legal compliance. Distinguish latest acquisition date from check time. Say when imagery is insufficient or a tool fails.",
     declarations: earth,
   },
   spatial: {
