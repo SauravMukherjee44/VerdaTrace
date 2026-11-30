@@ -3,7 +3,7 @@
 import { ArrowDown, Play } from "lucide-react";
 import { useRef, useState } from "react";
 
-const videoUrl = "/media/demo/verdatrace-product-demo.mp4?v=narration-sync";
+const videoUrl = "/media/demo/verdatrace-product-demo.mp4?v=end-to-end";
 const posterUrl = "/media/demo/verdatrace-demo-poster.webp?v=full-window";
 
 export function DemoWalkthrough() {
@@ -40,7 +40,7 @@ export function DemoWalkthrough() {
           src={videoUrl}
           tabIndex={started ? 0 : -1}
           width={1920}
-          height={1206}
+          height={1080}
           onError={() => setFailed(true)}
         />
         {!started && (
@@ -48,7 +48,7 @@ export function DemoWalkthrough() {
             <span className="demo-walkthrough-play-card">
               <span className="demo-walkthrough-play-icon" aria-hidden="true"><Play size={26} fill="currentColor" /></span>
               <strong>Watch VerdaTrace</strong>
-              <span>1 min 57 sec · Narrated walkthrough</span>
+              <span>2 min 54 sec · Narrated walkthrough</span>
             </span>
           </button>
         )}
