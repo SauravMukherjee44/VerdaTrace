@@ -135,7 +135,7 @@ export function SiteHeader({
 
         <nav className="cc-nav" aria-label="Primary navigation">
           <a href="/#products">Products</a>
-          <a href="/demo#workflow-orchestrator">Orchestrator</a>
+          <a href="/demo/workflows">Orchestrator</a>
           <a href="/#governance">Governance</a>
           <a href="/research">Research</a>
           <a href="/contact">Contact</a>
@@ -276,7 +276,7 @@ export function SiteHeader({
               Products
             </a>
             <a
-              href="/demo#workflow-orchestrator"
+              href="/demo/workflows"
               onClick={() => setMobileOpen(false)}
             >
               Workflow Orchestrator
@@ -437,10 +437,10 @@ export function SiteFooter() {
           <div>
             <strong>Products</strong>
             <a href="/demo">Case Intelligence</a>
-            <a href="/demo#spatial-intelligence">
+            <a href="/demo/spatial-evidence">
               Dynamic World Spatial Evidence
             </a>
-            <a href="/demo#workflow-orchestrator">
+            <a href="/demo/workflows">
               Workflow Orchestrator
             </a>
             <a href="/research#spatial">

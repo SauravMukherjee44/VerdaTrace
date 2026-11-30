@@ -49,7 +49,7 @@ test("renders the enterprise landing page without embedding the workspace", asyn
   assert.match(html, /AI-native by design/);
   assert.match(html, /Agentic operating layer/);
   assert.match(html, /Experts approve consequential findings/);
-  assert.match(html, /href="\/demo#spatial-intelligence"/);
+  assert.match(html, /href="\/demo\/spatial-evidence"/);
   assert.match(html, /href="\/research#spatial"/);
   assert.match(html, /Open demo/);
   assert.match(html, /Research/);
@@ -60,20 +60,28 @@ test("renders the enterprise landing page without embedding the workspace", asyn
   assert.doesNotMatch(html, /codex-preview|Your site is taking shape/);
   assert.doesNotMatch(html, /Gemini/i);
 });
-test("renders the complete public case on its dedicated demo route", async () => {
-  const response = await request("/demo", {
+test("launches each product from the public gallery in a separate tab", async () => {
+  const response = await request("/demo", { headers: { accept: "text/html" } });
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  for (const path of ["/demo/case-intelligence", "/demo/spatial-evidence", "/demo/workflows"]) {
+    assert.ok(html.includes('href="' + path + '" target="_blank"'));
+  }
+  assert.doesNotMatch(html, /Recorded sample run|Priority evidence gaps/);
+});
+
+test("renders Voice Review and the public case on the Case Intelligence route", async () => {
+  const response = await request("/demo/case-intelligence", {
     headers: { accept: "text/html" },
   });
   assert.equal(response.status, 200);
   const html = await response.text();
-  assert.match(html, /From approval documents/);
-  assert.match(html, /accountable action\./i);
+  assert.match(html, /Voice Review/);
+  assert.match(html, /Start voice review/);
   assert.match(html, /Active obligations/);
   assert.match(html, /Priority evidence gaps/);
   assert.match(html, /VerdaTrace · Case Intelligence/);
-  assert.match(html, /VerdaTrace · Spatial Workbench/);
-  assert.match(html, /Screen 03 · Workflow orchestrator/);
-  assert.match(html, /Recorded sample run/);
+  assert.doesNotMatch(html, /VerdaTrace · Spatial Workbench|Recorded sample run/);
   assert.match(html, /is-close/);
   assert.match(html, /is-minimize/);
   assert.match(html, /is-expand/);
@@ -94,6 +102,20 @@ test("renders the complete public case on its dedicated demo route", async () =>
     "Agent should be the second workspace tab",
   );
   assert.doesNotMatch(html, /Gemini/i);
+});
+
+test("renders spatial evidence and the recorded workflow on their dedicated routes", async () => {
+  const spatial = await request("/demo/spatial-evidence", { headers: { accept: "text/html" } });
+  const workflow = await request("/demo/workflows", { headers: { accept: "text/html" } });
+  assert.equal(spatial.status, 200);
+  assert.equal(workflow.status, 200);
+  const spatialHtml = await spatial.text();
+  const workflowHtml = await workflow.text();
+  assert.match(spatialHtml, /Spatial Workbench/);
+  assert.match(spatialHtml, /Show land cover in swipe view/);
+  assert.match(workflowHtml, /Recorded sample run/);
+  assert.match(workflowHtml, /Which steps require human approval/);
+  assert.doesNotMatch(workflowHtml, /Speak workflow instruction/);
 });
 
 test("ships the live spatial and revision intelligence contracts", async () => {
@@ -483,4 +505,13 @@ test("generates a deterministic inspection plan from unresolved obligations", as
   assert.equal(result.tasks[0].priority, 1);
   assert.match(result.tasks[0].requiredEvidence.join(" "), /habitat/i);
   assert.match(result.method, /human approval required/i);
+});
+
+test("does not issue a voice session ticket when deployment secrets are absent", async () => {
+  const response = await request("/api/voice-session", {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: "http://localhost" },
+    body: JSON.stringify({ product: "spatial" }),
+  });
+  assert.equal(response.status, 503);
 });

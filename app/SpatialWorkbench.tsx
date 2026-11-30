@@ -58,6 +58,7 @@ import {
   type SpatialInsight,
 } from "@/lib/spatial";
 import { parseSpatialFile } from "./spatial-geometry";
+import { VoiceReview, type WorkspaceVoiceAction } from "./demo/VoiceReview";
 
 type LayerMode = "satellite" | "land_cover";
 type CompareMode = "baseline" | "swipe" | "current";
@@ -70,6 +71,8 @@ type UploadPhase =
   | "error";
 
 type SpatialWorkbenchProps = {
+  voiceGateway?: string;
+  voiceRequiresTicket?: boolean;
   initialResult: SpatialAnalysisResult | null;
   isAdmin: boolean;
   isExporting: boolean;
@@ -270,6 +273,8 @@ function formatDistance(metres: number) {
 }
 
 export function SpatialWorkbench({
+  voiceGateway,
+  voiceRequiresTicket,
   initialResult,
   isAdmin,
   isExporting,
@@ -329,6 +334,7 @@ export function SpatialWorkbench({
   const [quotaClock, setQuotaClock] = useState(() => Date.now());
   const restoredResultId = useRef<string | null>(null);
   const quotaPersistenceReady = useRef(false);
+  const analysisInProgress = useRef(false);
 
   const emit = (event: AgentRunEvent) => onRunEvent(event);
 
@@ -674,18 +680,28 @@ export function SpatialWorkbench({
     currentMap.current?.resize();
   }, [inspectorCollapsed, railCollapsed]);
 
-  const analyze = async (payload: SpatialGeometryPayload) => {
-    if (quotaExhausted) {
-      setError(
-        `The public spatial-compute limit has been reached. New analysis is available ${formatQuotaReset(spatialResetAt)}.`,
-      );
-      setUploadPhase("error");
-      return;
+  const analyze = async (
+    payload: SpatialGeometryPayload,
+    baseline = baselineYear,
+    current = currentYear,
+  ) => {
+    if (analysisInProgress.current) {
+      return { error: "An Earth Engine analysis is already running." };
     }
+    if (!validYearPair(baseline, current)) {
+      return { error: "Choose two complete years with the baseline before the current year." };
+    }
+    if (quotaExhausted) {
+      const message = "The public spatial-compute limit has been reached. New analysis is available " + formatQuotaReset(spatialResetAt) + ".";
+      setError(message);
+      setUploadPhase("error");
+      return { error: message };
+    }
+    analysisInProgress.current = true;
     const event = startAgentRun({
       operation: "spatial_analysis",
       stage: "spatial",
-      label: `Compute ${baselineYear}–${currentYear} land-cover evidence`,
+      label: `Compute ${baseline}–${current} land-cover evidence`,
       outputRef: "#spatial-intelligence",
     });
     emit(event);
@@ -699,8 +715,8 @@ export function SpatialWorkbench({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           geometry: payload,
-          baselineYear,
-          currentYear,
+          baselineYear: baseline,
+          currentYear: current,
           confidenceThreshold,
         }),
       });
@@ -723,6 +739,7 @@ export function SpatialWorkbench({
           outputRef: "#spatial-inspector",
         }),
       );
+      return { analysis: typed };
     } catch (caught) {
       const message =
         caught instanceof Error
@@ -737,12 +754,15 @@ export function SpatialWorkbench({
           outputRef: "#spatial-intelligence",
         }),
       );
+      return { error: message };
+    } finally {
+      analysisInProgress.current = false;
     }
   };
 
   const handleUpload = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    if (!file) return;
+    if (!file || analysisInProgress.current) return;
     restoredResultId.current = null;
     setResult(null);
     setGeometry(null);
@@ -925,6 +945,59 @@ export function SpatialWorkbench({
         ? "inset(0)"
         : `inset(0 0 0 ${swipe}%)`;
 
+  const describeEvidence = (analysis: SpatialAnalysisResult) => ({
+    provenance: analysis.id === demoSpatialAnalysisSnapshot.id ? "Bundled Earth Engine result on a synthetic sample boundary" : "Live Earth Engine result",
+    sampleBoundary: analysis.geometry.hash === demoSpatialGeometry.metadata.hash,
+    baselineYear: analysis.baselinePeriod.year,
+    currentYear: analysis.currentPeriod.year,
+    coverage: analysis.coveragePercent,
+    lowConfidence: analysis.lowConfidencePercent,
+    threshold: analysis.confidenceThreshold,
+    classes: analysis.classes.map(({ label, baseline, current, delta }) => ({ label, baseline, current, delta })),
+    attribution: analysis.attribution,
+    evidenceBoundary: analysis.evidenceBoundary,
+  });
+
+  const actOnMap: WorkspaceVoiceAction = async (name, args) => {
+    switch (name) {
+      case "get_spatial_evidence":
+        return result
+          ? { ...describeEvidence(result), resultIsStale, tileSessionExpired, layer: layerMode, view: compareMode }
+          : { error: "There is no measured comparison for the selected boundary." };
+      case "set_spatial_view": {
+        const { layer, view } = args;
+        if (layer !== undefined && layer !== "satellite" && layer !== "land_cover") return { error: "Unknown map layer." };
+        if (view !== undefined && view !== "baseline" && view !== "swipe" && view !== "current") return { error: "Unknown comparison view." };
+        if (!layer && !view) return { error: "Choose a map layer or comparison view." };
+        if (layer === "land_cover" && !result) return { error: "Land cover requires a measured comparison." };
+        if (layer) setLayerMode(layer);
+        if (view) setCompareMode(view);
+        return { message: "Map view updated.", layer: layer ?? layerMode, view: view ?? compareMode, tileSessionExpired };
+      }
+      case "fit_spatial_boundary":
+        if (!geometry || !baselineMap.current) return { error: "There is no active boundary to fit." };
+        resetView();
+        return { message: "Map fitted to the selected boundary." };
+      case "run_earth_engine": {
+        if (!geometry) return { error: "Upload a boundary before running Earth Engine." };
+        const baseline = args.baselineYear === undefined ? baselineYear : args.baselineYear;
+        const current = args.currentYear === undefined ? currentYear : args.currentYear;
+        if (typeof baseline !== "number" || typeof current !== "number" || !validYearPair(baseline, current)) {
+          return { error: "Choose valid complete years with the baseline before the current year." };
+        }
+        if (analysisInProgress.current) return { error: "An Earth Engine analysis is already running." };
+        setBaselineYear(baseline);
+        setCurrentYear(current);
+        const outcome = await analyze(geometry, baseline, current);
+        return outcome.analysis
+          ? { message: "Earth Engine comparison completed.", ...describeEvidence(outcome.analysis) }
+          : { error: outcome.error ?? "Earth Engine returned no result." };
+      }
+      default:
+        return { error: "This action is unavailable in Spatial Evidence." };
+    }
+  };
+
   return (
     <section className="spatial-stage" id="spatial-intelligence">
       <header className="spatial-stage-heading">
@@ -934,7 +1007,7 @@ export function SpatialWorkbench({
             <span>Interactive sandbox demo · Explore measured spatial change</span>
           </div>
           <span>Screen 02 · Live spatial evidence</span>
-          <h2>A professional GIS workbench, grounded in measured pixels.</h2>
+          <h1 className="workspace-product-title">Spatial Evidence</h1>
           <p>
             Inspect real imagery now. Upload verified parcel geometry to run a
             nine-class Dynamic World comparison through Earth Engine.
@@ -1011,6 +1084,7 @@ export function SpatialWorkbench({
             />
           </div>
         </header>
+        <VoiceReview gateway={voiceGateway} product="spatial" onWorkspaceAction={actOnMap} requiresTicket={voiceRequiresTicket} />
 
         <div className="spatial-workbench">
           <aside className="spatial-rail">
@@ -1647,19 +1721,8 @@ export function SpatialWorkbench({
         </div>
       </div>
       <div className="spatial-workflow-handoff">
-        <span>
-          <small>Screen 02 complete</small>
-          <strong>Orchestrate documents, spatial evidence, approvals, and delivery in one controlled run.</strong>
-        </span>
-        <button
-          type="button"
-          onClick={() => document.querySelector("#workflow-orchestrator")?.scrollIntoView({
-            behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-            block: "start",
-          })}
-        >
-          Continue to Screen 03 <ArrowRight size={14} />
-        </button>
+        <span><strong>Continue this review in Workflow Orchestrator.</strong></span>
+        <a href="/demo/workflows" target="_blank" rel="noopener">Open Workflow Orchestrator <ArrowRight size={14} /></a>
       </div>
     </section>
   );

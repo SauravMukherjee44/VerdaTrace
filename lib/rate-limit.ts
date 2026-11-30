@@ -172,6 +172,15 @@ export async function checkAssistantRateLimit(
   });
 }
 
+export async function checkVoiceRateLimit(request: Request) {
+  return checkRateLimit(request, {
+    windowMs: WINDOW_MS,
+    limit: 6,
+    globalLimit: 60,
+    namespace: "voice-session",
+  });
+}
+
 export async function checkSpatialRateLimit(
   request: Request,
 ): Promise<CounterResult> {

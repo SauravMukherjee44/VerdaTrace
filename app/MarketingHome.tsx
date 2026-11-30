@@ -210,7 +210,7 @@ export function MarketingHome() {
               alt="Live VerdaTrace Case Intelligence overview showing the Zeenath approach road workspace, current obligation counts, evidence gaps, agent status, and documented project map."
               label="Live case workspace"
               signal="23 obligations traced"
-              actionHref="/demo#case-intelligence"
+              actionHref="/demo/case-intelligence"
               actionLabel="Open Case Intelligence"
             />
             <span className="cc-product-screen">Screen 01 · Case intelligence</span>
@@ -247,7 +247,7 @@ export function MarketingHome() {
               alt="Professional GIS workbench showing a verified parcel on real satellite terrain with baseline and current imagery comparison, land-cover layers, coverage, and change analytics."
               label="Live satellite view"
               signal="Dynamic World · 10 m"
-              actionHref="/demo#spatial-intelligence"
+              actionHref="/demo/spatial-evidence"
               actionLabel="Explore Spatial Evidence"
             />
             <span className="cc-product-screen">
@@ -270,7 +270,7 @@ export function MarketingHome() {
                 <Check size={14} /> Queue human-reviewed inspection tasks
               </li>
             </ul>
-            <Link href="/demo#spatial-intelligence">
+            <Link href="/demo/spatial-evidence">
               Explore Spatial Evidence <ArrowRight size={15} />
             </Link>
           </article>
@@ -287,7 +287,7 @@ export function MarketingHome() {
               alt="VerdaTrace Workflow Orchestrator showing controlled templates, a measured thirteen-step project review timeline, human approval, provenance, and a multimodal command composer."
               label="Recorded complete workflow"
               signal="13 controlled steps"
-              actionHref="/demo#workflow-orchestrator"
+              actionHref="/demo/workflows"
               actionLabel="Open Workflow Orchestrator"
             />
             <span className="cc-product-screen">
@@ -309,7 +309,7 @@ export function MarketingHome() {
                 <Check size={14} /> Trace every step, output, and failure
               </li>
             </ul>
-            <Link href="/demo#workflow-orchestrator">
+            <Link href="/demo/workflows">
               Open Workflow Orchestrator <ArrowRight size={15} />
             </Link>
           </article>

@@ -1,0 +1,25 @@
+{
+  "name": "Zeenath approach road",
+  "reference": "FP/KA/ROAD/7440/2014",
+  "sources": {
+    "amendment": "https://forestsclearance.nic.in/writereaddata/AdditionalInformation/AddInfoSought/0_0_9114121512121IMOEFCC0000337514_1756881077629%282%29.pdf",
+    "approval": "https://forestsclearance.nic.in/writereaddata/RO_Approved/051520251document-18.pdf"
+  },
+  "parcels": {
+    "9.54": {
+      "area": "9.54 ha",
+      "clause": "September 2025 amendment, condition 2",
+      "duty": "Conserve the newly identified non-forest land for natural growth and wildlife habitat.",
+      "previousDuty": "Raise compensatory afforestation over newly identified non-forest land.",
+      "boundary": "Verified amended parcel boundary missing from the public review set.",
+      "requestable": true
+    },
+    "9.40": {
+      "area": "9.40 ha",
+      "clause": "September 2025 amendment, condition 3",
+      "duty": "The Forest Department undertakes compensatory afforestation on identified degraded forest land.",
+      "boundary": "The public review set does not establish a verified boundary status for this parcel.",
+      "requestable": false
+    }
+  }
+}

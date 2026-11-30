@@ -14879,13 +14879,12 @@
 
 .workflow-composer-row {
   display: grid;
-  grid-template-columns: auto minmax(280px, 1fr) 42px auto;
+  grid-template-columns: auto minmax(240px, 1fr) auto;
   align-items: stretch;
   gap: 8px;
 }
 
-.workflow-attach-button,
-.workflow-voice {
+.workflow-attach-button {
   min-height: 55px;
   display: flex;
   align-items: center;
@@ -14918,20 +14917,6 @@
 }
 .workflow-composer-row textarea:focus { border-color: rgba(109, 224, 169, 0.38); }
 .workflow-composer-row textarea::placeholder { color: #4b695a; }
-
-.workflow-voice {
-  position: relative;
-  width: 42px;
-  padding: 0;
-}
-.workflow-voice.active { color: #d7f9e7; border-color: rgba(109, 224, 169, 0.4); }
-.workflow-voice.active i {
-  position: absolute;
-  inset: 5px;
-  border: 1px solid rgba(109, 224, 169, 0.38);
-  border-radius: 8px;
-  animation: workflow-pulse 1.2s ease-out infinite;
-}
 
 .workflow-run-button {
   min-width: 190px;
@@ -15068,7 +15053,7 @@
   .workflow-inspector > header,
   .workflow-inspector-title,
   .workflow-inspector > p { grid-column: 1 / -1; }
-  .workflow-composer-row { grid-template-columns: auto 1fr 42px; }
+  .workflow-composer-row { grid-template-columns: auto minmax(0, 1fr); }
   .workflow-run-button { grid-column: 1 / -1; min-height: 54px; }
 }
 
@@ -15112,7 +15097,7 @@
   .workflow-inspector { display: block; padding: 20px 14px; }
   .workflow-inspector > * + * { margin-top: 14px; }
   .workflow-composer { padding: 14px 12px; }
-  .workflow-composer-row { grid-template-columns: 1fr 42px; }
+  .workflow-composer-row { grid-template-columns: minmax(0, 1fr); }
   .workflow-attach-button { grid-column: 1 / -1; min-height: 42px; }
   .workflow-composer-row textarea { min-width: 0; }
   .workflow-run-button { grid-column: 1 / -1; }
@@ -15612,9 +15597,8 @@
 .workflow-template-recommendation button { border-color: #ddd7fb; color: #5c4eb1; background: #fff; }
 .workflow-file-tray { margin-bottom: 7px; }
 .workflow-file-tray > span { border-color: #d8e6fa; color: #52749d; background: #f2f7ff; }
-.workflow-composer-row { grid-template-columns: auto minmax(260px, 1fr) 40px auto; }
-.workflow-attach-button,
-.workflow-voice {
+.workflow-composer-row { grid-template-columns: auto minmax(240px, 1fr) auto; }
+.workflow-attach-button {
   min-height: 50px;
   border-color: rgba(43, 72, 63, 0.12);
   color: #557169;
@@ -15673,7 +15657,7 @@
   .workflow-timeline li:nth-child(even) .workflow-edge { display: none; }
   .workflow-config-drawer { position: static; width: 100%; margin-bottom: 7px; }
   .workflow-template-recommendation { max-width: none; }
-  .workflow-composer-row { grid-template-columns: 1fr 40px; }
+  .workflow-composer-row { grid-template-columns: minmax(0, 1fr); }
   .workflow-attach-button { grid-column: 1 / -1; }
 }
 

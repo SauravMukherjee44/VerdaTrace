@@ -1,0 +1,10 @@
+import type { Metadata } from "next";
+import { CanopyApp } from "../../CanopyApp";
+
+import "../demo-products.css";
+
+export const metadata: Metadata = { title: "Spatial Evidence | VerdaTrace" };
+
+export default function Page() {
+  return <CanopyApp product="spatial" voiceGateway={process.env.VERDATRACE_VOICE_URL} voiceRequiresTicket={Boolean(process.env.VERDATRACE_VOICE_TICKET_SECRET)} />;
+}

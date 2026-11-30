@@ -73,11 +73,10 @@ import type {
   Obligation,
 } from "@/lib/schema";
 import { CaseMap } from "./CaseMap";
-import { DemoHeroScene } from "./DemoHeroScene";
 import { RevisionEvidenceGraph } from "./RevisionEvidenceGraph";
 import { SiteFooter, SiteHeader } from "./SiteHeader";
 import { SpatialWorkbench } from "./SpatialWorkbench";
-import { WorkflowOrchestrator } from "./WorkflowOrchestrator";
+import { VoiceReview } from "./demo/VoiceReview";
 import type {
   SpatialGeometryMetadata,
   SpatialInsight,
@@ -512,7 +511,15 @@ function AlphaEarthPreview() {
   );
 }
 
-export function CanopyApp() {
+export function CanopyApp({
+  product,
+  voiceGateway,
+  voiceRequiresTicket,
+}: {
+  product: "case" | "spatial";
+  voiceGateway?: string;
+  voiceRequiresTicket?: boolean;
+}) {
   const [tab, setTab] = useState<Tab>("overview");
   const [tourActive, setTourActive] = useState(false);
   const [tourWaiting, setTourWaiting] = useState(false);
@@ -1244,6 +1251,21 @@ export function CanopyApp() {
     }
   };
 
+  useEffect(() => {
+    if (product !== "case" || window.location.hash !== "#inspection") return;
+    const queued = sessionStorage.getItem("verdatrace-spatial-review-tasks");
+    if (!queued) return;
+    sessionStorage.removeItem("verdatrace-spatial-review-tasks");
+    try {
+      const tasks = JSON.parse(queued) as InspectionTask[];
+      if (Array.isArray(tasks)) setSpatialInspectionTasks(tasks);
+      setTab("inspection");
+      document.getElementById("case-intelligence")?.scrollIntoView();
+    } catch {
+      // A malformed or stale browser entry cannot change case state.
+    }
+  }, [product]);
+
   const handleSuggestion = (action: string, prompt: string) => {
     if (action === "missing") {
       navigateTab("ledger");
@@ -1269,69 +1291,36 @@ export function CanopyApp() {
     void askAssistant(prompt);
   };
 
+  if (product === "spatial") {
+    return (
+      <>
+        <SiteHeader demoContext />
+        <main className="demo-page">
+        <SpatialWorkbench
+          voiceGateway={voiceGateway}
+          voiceRequiresTicket={voiceRequiresTicket}
+          initialResult={spatialAnalysis}
+          isAdmin={isAdmin}
+          isExporting={isExporting}
+          onExport={() => void exportReport()}
+          onResultChange={setSpatialAnalysis}
+          onRunEvent={recordAgentEvent}
+          onQueueTasks={(tasks) => {
+            sessionStorage.setItem("verdatrace-spatial-review-tasks", JSON.stringify(tasks));
+            window.location.assign("/demo/case-intelligence#inspection");
+          }}
+        />
+        <AlphaEarthPreview />
+        </main>
+        <SiteFooter />
+      </>
+    );
+  }
+
   return (
-    <main className="demo-page">
-      <SiteHeader demoContext tone="overlay" />
-      <DemoHeroScene />
-
-      <section className="demo-case-proof" aria-labelledby="demo-case-title">
-        <div className="demo-case-proof-header">
-          <div>
-            <span className="demo-live">
-              <i /> Live public case
-            </span>
-            <h2 id="demo-case-title">Zeenath approach road</h2>
-            <p>
-              A complete amendment-aware review of proposal
-              FP/KA/ROAD/7440/2014 using public records from India&apos;s
-              forest-clearance portal.
-            </p>
-          </div>
-        </div>
-
-        <div className="demo-hero-stats">
-          <article>
-            <strong>{activeObligations.length}</strong>
-            <span>Active obligations</span>
-            <small>across the current approval record</small>
-          </article>
-          <article>
-            <strong>{counts.missing_evidence}</strong>
-            <span>Priority evidence gaps</span>
-            <small>ranked for desk or field review</small>
-          </article>
-          <article>
-            <strong>{revisions.length}</strong>
-            <span>Revision links resolved</span>
-            <small>without double-counting superseded duties</small>
-          </article>
-          <article>
-            <strong>100%</strong>
-            <span>Source-linked findings</span>
-            <small>document, page, and clause traceability</small>
-          </article>
-        </div>
-
-        <div className="demo-case-metadata">
-          <span>
-            <small>Proposal</small>
-            <strong>FP/KA/ROAD/7440/2014</strong>
-          </span>
-          <span>
-            <small>Location</small>
-            <strong>Ballari, Karnataka</strong>
-          </span>
-          <span>
-            <small>Access</small>
-            <strong className={isAdmin ? "admin-access" : ""}>
-              {isAdmin
-                ? "Admin · unlimited analysis"
-                : `${demoRemaining}/3 demo analyses left`}
-            </strong>
-          </span>
-        </div>
-      </section>
-
+    <>
+      <SiteHeader demoContext />
+      <main className="demo-page">
       <section className="demo-stage" id="case-intelligence">
         <div className="demo-stage-heading">
           <div>
@@ -1339,8 +1328,8 @@ export function CanopyApp() {
               <Sparkles size={13} />
               <span>Guided sandbox demo · Trace approvals into action</span>
             </div>
-            <span>Screen 01 · Case intelligence</span>
-            <h2>From approval language to review-ready action.</h2>
+            <span>Zeenath approach road · Ballari, Karnataka</span>
+            <h1 className="workspace-product-title">Case Intelligence</h1>
           </div>
           <div className="demo-trust">
             <span>
@@ -1361,6 +1350,7 @@ export function CanopyApp() {
             onExport={() => void exportReport()}
             isExporting={isExporting}
           />
+          <VoiceReview gateway={voiceGateway} requiresTicket={voiceRequiresTicket} />
           <div className="demo-mac-body">
             <div className="demo-workspace">
           <aside className="demo-sidebar">
@@ -1589,52 +1579,74 @@ export function CanopyApp() {
             <small>Screen 01 complete</small>
             <strong>You know the case workspace.</strong>
             <p>
-              Continue to Screen 02 to upload a verified boundary, compare
+              Open Spatial Evidence to upload a verified boundary, compare
               satellite years, and inspect measured land-cover changes.
             </p>
           </div>
-          <button
-            className="workspace-tour-spatial-link"
-            onClick={() => {
-              setTourComplete(false);
-              document.querySelector("#spatial-intelligence")?.scrollIntoView({
-                behavior: window.matchMedia(
-                  "(prefers-reduced-motion: reduce)",
-                ).matches
-                  ? "auto"
-                  : "smooth",
-                block: "start",
-              });
-            }}
-          >
-            Continue to Screen 02 <ArrowRight size={14} />
-          </button>
+          <a className="workspace-tour-spatial-link" href="/demo/spatial-evidence">
+            Open Spatial Evidence <ArrowRight size={14} />
+          </a>
         </section>
       )}
 
-      <SpatialWorkbench
-        initialResult={spatialAnalysis}
-        isAdmin={isAdmin}
-        isExporting={isExporting}
-        onExport={() => void exportReport()}
-        onResultChange={setSpatialAnalysis}
-        onRunEvent={recordAgentEvent}
-        onQueueTasks={(tasks) => {
-          setSpatialInspectionTasks(tasks);
-          setAgentActivity((current) => [
-            `Added ${tasks.length} spatial review tasks to the inspection plan`,
-            ...current,
-          ].slice(0, 8));
-          navigateTab("inspection");
-          window.setTimeout(() => {
-            document
-              .querySelector("#case-intelligence")
-              ?.scrollIntoView({ behavior: "smooth", block: "start" });
-          }, 80);
-        }}
-      />
-      <WorkflowOrchestrator />
-      <AlphaEarthPreview />
+      <section className="demo-case-proof" aria-labelledby="demo-case-title">
+        <div className="demo-case-proof-header">
+          <div>
+            <span className="demo-live">
+              <i /> Live public case
+            </span>
+            <h2 id="demo-case-title">Zeenath approach road</h2>
+            <p>
+              A complete amendment-aware review of proposal
+              FP/KA/ROAD/7440/2014 using public records from India&apos;s
+              forest-clearance portal.
+            </p>
+          </div>
+        </div>
+
+        <div className="demo-hero-stats">
+          <article>
+            <strong>{activeObligations.length}</strong>
+            <span>Active obligations</span>
+            <small>across the current approval record</small>
+          </article>
+          <article>
+            <strong>{counts.missing_evidence}</strong>
+            <span>Priority evidence gaps</span>
+            <small>ranked for desk or field review</small>
+          </article>
+          <article>
+            <strong>{revisions.length}</strong>
+            <span>Revision links resolved</span>
+            <small>without double-counting superseded duties</small>
+          </article>
+          <article>
+            <strong>100%</strong>
+            <span>Source-linked findings</span>
+            <small>document, page, and clause traceability</small>
+          </article>
+        </div>
+
+        <div className="demo-case-metadata">
+          <span>
+            <small>Proposal</small>
+            <strong>FP/KA/ROAD/7440/2014</strong>
+          </span>
+          <span>
+            <small>Location</small>
+            <strong>Ballari, Karnataka</strong>
+          </span>
+          <span>
+            <small>Access</small>
+            <strong className={isAdmin ? "admin-access" : ""}>
+              {isAdmin
+                ? "Admin · unlimited analysis"
+                : `${demoRemaining}/3 demo analyses left`}
+            </strong>
+          </span>
+        </div>
+      </section>
+
 
       <section className="demo-moat">
         <div className="demo-moat-inner">
@@ -1667,7 +1679,6 @@ export function CanopyApp() {
         </div>
       </section>
 
-      <SiteFooter />
 
       <button
         className={`assistant-launcher ${chatOpen ? "is-open" : ""}`}
@@ -1842,7 +1853,9 @@ export function CanopyApp() {
           </section>
         </div>
       )}
-    </main>
+      </main>
+      <SiteFooter />
+    </>
   );
 }
 

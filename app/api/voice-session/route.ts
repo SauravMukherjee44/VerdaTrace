@@ -1,0 +1,34 @@
+import { SignJWT } from "jose";
+import { NextResponse } from "next/server";
+import { checkVoiceRateLimit, rateLimitHeaders } from "@/lib/rate-limit";
+
+export async function POST(request: Request) {
+  const secret = process.env.VERDATRACE_VOICE_TICKET_SECRET;
+  if (!process.env.VERDATRACE_VOICE_URL || !secret || secret.length < 32) {
+    return NextResponse.json({ error: "Voice Review is unavailable." }, { status: 503 });
+  }
+  // The browser sends Origin on its JSON POST. Match the public host behind the proxy.
+  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  const protocol = request.headers.get("x-forwarded-proto") ?? new URL(request.url).protocol.slice(0, -1);
+  const origin = request.headers.get("origin");
+  if (!host || !origin || origin !== protocol + "://" + host) {
+    return NextResponse.json({ error: "This page cannot open a voice session." }, { status: 403 });
+  }
+  const body = await request.json().catch(() => null);
+  const product = body?.product;
+  if (product !== "case" && product !== "spatial" && product !== "workflow") {
+    return NextResponse.json({ error: "Choose a supported workspace." }, { status: 400 });
+  }
+  const limit = await checkVoiceRateLimit(request);
+  const headers = rateLimitHeaders(limit);
+  if (!limit.allowed) {
+    return NextResponse.json({ error: "The voice demo has reached its session limit. Try again later." }, { status: 429, headers });
+  }
+  const ticket = await new SignJWT({ origin, product })
+    .setProtectedHeader({ alg: "HS256" })
+    .setAudience("verdatrace-voice")
+    .setJti(crypto.randomUUID())
+    .setExpirationTime("1m")
+    .sign(new TextEncoder().encode(secret));
+  return NextResponse.json({ ticket }, { headers });
+}

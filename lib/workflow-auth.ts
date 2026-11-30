@@ -230,13 +230,13 @@ export async function requireWorkflowMutation(request: Request) {
 }
 
 export function safeReturnTo(value: string | null) {
-  if (!value || !value.startsWith("/") || value.startsWith("//")) return "/demo#workflow-orchestrator";
+  if (!value || !value.startsWith("/") || value.startsWith("//")) return "/demo/workflows";
   try {
     const url = new URL(value, "https://verdatrace.local");
-    if (url.origin !== "https://verdatrace.local") return "/demo#workflow-orchestrator";
+    if (url.origin !== "https://verdatrace.local") return "/demo/workflows";
     return `${url.pathname}${url.search}${url.hash}`;
   } catch {
-    return "/demo#workflow-orchestrator";
+    return "/demo/workflows";
   }
 }
 

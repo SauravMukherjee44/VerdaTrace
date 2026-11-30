@@ -20,8 +20,6 @@ import {
   LockKeyhole,
   Mail,
   MapPinned,
-  Mic,
-  MicOff,
   MoreHorizontal,
   Network,
   Pause,
@@ -47,7 +45,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
 } from "react";
 import {
   recordedWorkflowRun,
@@ -56,6 +53,7 @@ import {
   type WorkflowRun,
   type WorkflowStepRun,
 } from "@/lib/workflow";
+import { VoiceReview, type WorkspaceVoiceAction } from "./demo/VoiceReview";
 
 type PilotSession = {
   authenticated: boolean;
@@ -70,43 +68,6 @@ type Connection = {
   status: "connected" | "expired" | "revoked";
   displayName: string;
 };
-
-const subscribeToBrowserCapabilities = () => () => undefined;
-
-const getVoiceCapability = () => {
-  const browserWindow = window as typeof window & {
-    SpeechRecognition?: VoiceRecognitionConstructor;
-    webkitSpeechRecognition?: VoiceRecognitionConstructor;
-  };
-  return Boolean(
-    browserWindow.SpeechRecognition ?? browserWindow.webkitSpeechRecognition,
-  );
-};
-
-type VoiceRecognitionResult = {
-  isFinal: boolean;
-  0?: { transcript?: string };
-};
-
-type VoiceRecognitionEvent = {
-  resultIndex: number;
-  results: ArrayLike<VoiceRecognitionResult>;
-};
-
-type VoiceRecognition = {
-  continuous: boolean;
-  interimResults: boolean;
-  lang: string;
-  start: () => void;
-  stop: () => void;
-  abort: () => void;
-  onstart: (() => void) | null;
-  onresult: ((event: VoiceRecognitionEvent) => void) | null;
-  onerror: (() => void) | null;
-  onend: (() => void) | null;
-};
-
-type VoiceRecognitionConstructor = new () => VoiceRecognition;
 
 const TOUR_KEY = "verdatrace.workflow-tour.v1";
 const WORKSPACE_STORAGE_KEY = "verdatrace.demo.workspace.v3";
@@ -238,7 +199,10 @@ async function uploadWorkflowFile(
   return complete.id;
 }
 
-export function WorkflowOrchestrator() {
+export function WorkflowOrchestrator({
+  voiceGateway,
+  voiceRequiresTicket,
+}: { voiceGateway?: string; voiceRequiresTicket?: boolean }) {
   const [selectedTemplateId, setSelectedTemplateId] = useState(
     "complete-project-review",
   );
@@ -267,15 +231,8 @@ export function WorkflowOrchestrator() {
   const [deliveryProvider, setDeliveryProvider] = useState<Connection["provider"]>("drive");
   const [deliveryRecipients, setDeliveryRecipients] = useState("");
   const [connections, setConnections] = useState<Connection[]>([]);
-  const voiceSupported = useSyncExternalStore(
-    subscribeToBrowserCapabilities,
-    getVoiceCapability,
-    () => false,
-  );
-  const [voiceActive, setVoiceActive] = useState(false);
   const [tourIndex, setTourIndex] = useState<number | null>(null);
   const [tourWaiting, setTourWaiting] = useState(false);
-  const recognitionRef = useRef<VoiceRecognition | null>(null);
   const replayTimer = useRef<number | null>(null);
   const tourTimer = useRef<number | null>(null);
 
@@ -327,7 +284,6 @@ export function WorkflowOrchestrator() {
       .catch(() => undefined);
 
     return () => {
-      recognitionRef.current?.abort();
     };
   }, []);
 
@@ -489,13 +445,20 @@ export function WorkflowOrchestrator() {
     const [queryPart, hashPart] = outputRef.startsWith("?")
       ? outputRef.split("#")
       : ["", outputRef.replace(/^#/, "")];
-    const url = new URL(window.location.href);
+    const route =
+      hashPart === "case-intelligence" ? "/demo/case-intelligence" :
+        hashPart === "spatial-intelligence" || hashPart === "alphaearth-preview" ? "/demo/spatial-evidence" : null;
+    const url = new URL(route ?? window.location.href, window.location.origin);
     if (queryPart) {
       const params = new URLSearchParams(queryPart.slice(1));
       params.forEach((value, key) => url.searchParams.set(key, value));
     }
     url.searchParams.set("run", selectedRun.id);
-    url.hash = hashPart ? `#${hashPart}` : "";
+    url.hash = hashPart;
+    if (route) {
+      window.open(url.href, "_blank", "noopener,noreferrer");
+      return;
+    }
     window.history.pushState({ ...window.history.state, run: selectedRun.id }, "", url);
     if (hashPart) {
       document.querySelector(`#${hashPart}`)?.scrollIntoView({
@@ -547,36 +510,6 @@ export function WorkflowOrchestrator() {
     });
   };
 
-  const startVoice = () => {
-    if (voiceActive) {
-      recognitionRef.current?.stop();
-      return;
-    }
-    const browserWindow = window as typeof window & {
-      SpeechRecognition?: VoiceRecognitionConstructor;
-      webkitSpeechRecognition?: VoiceRecognitionConstructor;
-    };
-    const Recognition =
-      browserWindow.SpeechRecognition ?? browserWindow.webkitSpeechRecognition;
-    if (!Recognition) return;
-    const recognition = new Recognition();
-    recognitionRef.current = recognition;
-    recognition.continuous = false;
-    recognition.interimResults = true;
-    recognition.lang = navigator.language || "en-IN";
-    recognition.onstart = () => setVoiceActive(true);
-    recognition.onend = () => setVoiceActive(false);
-    recognition.onerror = () => setVoiceActive(false);
-    recognition.onresult = (event) => {
-      let transcript = "";
-      for (let index = event.resultIndex; index < event.results.length; index += 1) {
-        transcript += event.results[index][0]?.transcript ?? "";
-      }
-      if (transcript.trim()) setInstruction(transcript.trim());
-    };
-    recognition.start();
-  };
-
   const startRun = async (event: FormEvent) => {
     event.preventDefault();
     setRunError("");
@@ -587,7 +520,7 @@ export function WorkflowOrchestrator() {
         );
         return;
       }
-      window.location.assign(`/api/workflow-auth/google?returnTo=${encodeURIComponent("/demo#workflow-orchestrator")}`);
+      window.location.assign(`/api/workflow-auth/google?returnTo=${encodeURIComponent("/demo/workflows")}`);
       return;
     }
 
@@ -697,6 +630,33 @@ export function WorkflowOrchestrator() {
     }
   };
 
+  const actOnWorkflow: WorkspaceVoiceAction = (name, args) => {
+    switch (name) {
+      case "get_workflow_run":
+        return {
+          source: selectedRun.source,
+          status: selectedRun.status,
+          template: selectedRun.templateName,
+          selectedStep: selectedStep?.id,
+          steps: displayedSteps.map(({ id, label, status, approvalRequired }) => ({ id, label, status, approvalRequired })),
+        };
+      case "open_workflow_step": {
+        const step = displayedSteps.find(({ id }) => id === args.stepId);
+        if (!step) return { error: "That step is not part of the open run." };
+        selectStep(step);
+        return { message: "Opened " + step.label + ".", status: step.status, approvalRequired: step.approvalRequired };
+      }
+      case "set_workflow_draft": {
+        const draft = typeof args.instruction === "string" ? args.instruction.trim() : "";
+        if (!draft || draft.length > 2000) return { error: "Enter a workflow instruction under 2,000 characters." };
+        setInstruction(draft);
+        return { message: "Draft updated. Review it in the workflow editor before running." };
+      }
+      default:
+        return { error: "This action is unavailable in Workflow Orchestrator." };
+    }
+  };
+
   return (
     <section className="workflow-section" id="workflow-orchestrator">
       <div className="workflow-section-heading">
@@ -705,7 +665,7 @@ export function WorkflowOrchestrator() {
             <Sparkles size={13} /> Guided sandbox demo · Orchestrate evidence into approved action
           </span>
           <small>Screen 03 · Workflow orchestrator</small>
-          <h2>One workspace. Every review step. Human-controlled.</h2>
+          <h1 className="workspace-product-title">Workflow Orchestrator</h1>
           <p>
             Move from source evidence to an approved action through one clear,
             measurable workflow.
@@ -735,6 +695,7 @@ export function WorkflowOrchestrator() {
             <button aria-label="More workflow actions"><MoreHorizontal size={17} /></button>
           </div>
         </header>
+        <VoiceReview gateway={voiceGateway} product="workflow" onWorkspaceAction={actOnWorkflow} requiresTicket={voiceRequiresTicket} />
 
         <div className="workflow-layout">
           <aside className="workflow-left-rail" data-workflow-tour="templates">
@@ -1128,16 +1089,6 @@ export function WorkflowOrchestrator() {
               rows={2}
               maxLength={2000}
             />
-            <button
-              type="button"
-              className={`workflow-voice ${voiceActive ? "active" : ""}`}
-              onClick={startVoice}
-              disabled={!voiceSupported}
-              aria-label={voiceActive ? "Stop voice instruction" : "Speak workflow instruction"}
-            >
-              {voiceSupported ? <Mic size={17} /> : <MicOff size={17} />}
-              {voiceActive && <i />}
-            </button>
             <button className="workflow-run-button" disabled={starting || !instruction.trim()}>
               {starting ? <RefreshCw className="spin" size={16} /> : <Sparkles size={16} />}
               <span>
