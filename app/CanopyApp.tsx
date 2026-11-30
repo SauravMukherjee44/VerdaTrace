@@ -71,6 +71,7 @@ import type {
   InspectionTask,
   Obligation,
 } from "@/lib/schema";
+import { publicAnalysisHourlyLimit } from "@/lib/usage-limits";
 import { CaseMap } from "./CaseMap";
 import { RevisionEvidenceGraph } from "./RevisionEvidenceGraph";
 import { SiteFooter, SiteHeader } from "./SiteHeader";
@@ -214,6 +215,7 @@ type PersistedDemoWorkspace = {
   spatialInspectionTasks: InspectionTask[];
   spatialAnalysis?: SpatialAnalysisResult | null;
   demoRemaining: number;
+  demoLimit?: number;
   rateLimitResetAt: number;
 };
 
@@ -531,7 +533,7 @@ export function CanopyApp({
   const [analysisError, setAnalysisError] = useState("");
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [demoRemaining, setDemoRemaining] = useState(3);
+  const [demoRemaining, setDemoRemaining] = useState(publicAnalysisHourlyLimit);
   const [rateLimitResetAt, setRateLimitResetAt] = useState(0);
   const [isAdmin, setIsAdmin] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
@@ -780,9 +782,9 @@ export function CanopyApp({
             resetAt > Date.now() &&
             typeof stored.demoRemaining === "number"
           ) {
-            setDemoRemaining(
-              Math.max(0, Math.min(3, Math.floor(stored.demoRemaining))),
-            );
+            const previousLimit = stored.demoLimit ?? 3;
+            const used = Math.max(0, previousLimit - Math.floor(stored.demoRemaining));
+            setDemoRemaining(Math.max(0, publicAnalysisHourlyLimit - used));
             setRateLimitResetAt(resetAt);
           }
         }
@@ -811,6 +813,7 @@ export function CanopyApp({
         spatialInspectionTasks: spatialInspectionTasks.slice(0, 6),
         spatialAnalysis,
         demoRemaining,
+        demoLimit: publicAnalysisHourlyLimit,
         rateLimitResetAt,
       };
       try {
@@ -1588,7 +1591,7 @@ export function CanopyApp({
             <strong className={isAdmin ? "admin-access" : ""}>
               {isAdmin
                 ? "Admin · unlimited analysis"
-                : `${demoRemaining}/3 demo analyses left`}
+                : `${demoRemaining}/${publicAnalysisHourlyLimit} demo analyses left`}
             </strong>
           </span>
         </div>
@@ -1738,7 +1741,7 @@ export function CanopyApp({
                 <small>
                   {isAdmin
                     ? "Authenticated session · unlimited live analysis."
-                    : `${demoRemaining} of 3 live analyses remain this hour.`}
+                    : `${demoRemaining} of ${publicAnalysisHourlyLimit} live analyses remain this hour.`}
                 </small>
               </div>
               <ShieldCheck size={16} />

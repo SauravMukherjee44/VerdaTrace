@@ -1,5 +1,5 @@
 import { isAdminRequest } from "@/lib/admin-auth";
-import { voiceSessionLimits, workflowRunLimits } from "@/lib/usage-limits";
+import { publicAnalysisHourlyLimit, voiceSessionLimits, workflowRunLimits } from "@/lib/usage-limits";
 import {
   getD1Database,
   getNetlifyDatabase,
@@ -7,14 +7,12 @@ import {
 } from "@/lib/database";
 
 const WINDOW_MS = 60 * 60 * 1000;
-const CLIENT_LIMIT = 3;
 const GLOBAL_LIMIT = 30;
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const LOGIN_LIMIT = 5;
 const CONTACT_LIMIT = 2;
 const ASSISTANT_LIMIT = 12;
 const ASSISTANT_GLOBAL_LIMIT = 120;
-const SPATIAL_LIMIT = 3;
 const SPATIAL_GLOBAL_LIMIT = 30;
 
 type CounterResult = {
@@ -124,7 +122,7 @@ export async function checkAnalysisRateLimit(
 
   return checkRateLimit(request, {
     windowMs: WINDOW_MS,
-    limit: CLIENT_LIMIT,
+    limit: publicAnalysisHourlyLimit,
     globalLimit: GLOBAL_LIMIT,
     namespace: "analysis",
   });
@@ -193,7 +191,7 @@ export async function checkSpatialRateLimit(
   }
   return checkRateLimit(request, {
     windowMs: WINDOW_MS,
-    limit: SPATIAL_LIMIT,
+    limit: publicAnalysisHourlyLimit,
     globalLimit: SPATIAL_GLOBAL_LIMIT,
     namespace: "spatial",
   });

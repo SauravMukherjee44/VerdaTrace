@@ -41,6 +41,6 @@ The AI can extract, link, summarize, and prioritize. It cannot declare legal
 compliance, fabricate missing geometry, approve its own findings, or publish
 unmeasured impact claims.
 
-The public demo account is pre-populated and anonymous. It receives three live
+The public demo account is pre-populated and anonymous. It receives ten live
 analyses per visitor per hour, subject to a 30-analysis production-wide hourly
 budget. The Gemini key remains server-side and is never returned to the browser.

@@ -7,6 +7,8 @@ import {
 } from "@/lib/rate-limit";
 import { analysisResultSchema, obligationSchema } from "@/lib/schema";
 
+import { publicAnalysisHourlyLimit } from "@/lib/usage-limits";
+
 export const runtime = "nodejs";
 
 const MAX_FILE_BYTES = 15 * 1024 * 1024;
@@ -132,7 +134,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "This demo allows three live analyses per visitor each hour. Please use the bundled public case or try again after the limit resets.",
+            `This demo allows ${publicAnalysisHourlyLimit} live analyses per visitor each hour. Please use the bundled public case or try again after the limit resets.`,
           code: "DEMO_RATE_LIMIT",
           retryAfterSeconds: rateLimit.retryAfterSeconds,
         },

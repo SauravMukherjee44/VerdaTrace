@@ -108,7 +108,7 @@ test("renders Voice Review and the public case on the Case Intelligence route", 
   assert.match(html, /Revision graph/);
   assert.match(html, /Missing evidence/);
   assert.match(html, /Demo reviewer/);
-  assert.match(html, /3 AI runs \/ hour/);
+  assert.match(html, /10 AI runs \/ hour/);
   assert.match(html, /Upload document/);
   assert.match(html, /Generate project report/);
   assert.match(html, /VerdaTrace suggestions/);
@@ -215,9 +215,9 @@ test("rejects malformed spatial computation requests before service use", async 
   assert.equal(badTile.status, 400);
 });
 
-test("blocks a fourth hourly spatial computation from the same demo visitor", async () => {
+test("blocks an eleventh hourly spatial computation from the same demo visitor", async () => {
   const statuses = [];
-  for (let index = 0; index < 4; index += 1) {
+  for (let index = 0; index < 11; index += 1) {
     const response = await request("/api/spatial/analyze", {
       method: "POST",
       headers: {
@@ -227,14 +227,14 @@ test("blocks a fourth hourly spatial computation from the same demo visitor", as
       body: JSON.stringify({}),
     });
     statuses.push(response.status);
-    if (index === 3) {
-      assert.equal(response.headers.get("x-ratelimit-limit"), "3");
+    if (index === 10) {
+      assert.equal(response.headers.get("x-ratelimit-limit"), "10");
       assert.equal(response.headers.get("x-ratelimit-remaining"), "0");
       assert.ok(Number(response.headers.get("retry-after")) > 0);
       assert.equal((await response.json()).code, "SPATIAL_RATE_LIMIT");
     }
   }
-  assert.deepEqual(statuses, [400, 400, 400, 429]);
+  assert.deepEqual(statuses, [...Array(10).fill(400), 429]);
 });
 
 test("renders the research and contact surfaces", async () => {
@@ -414,22 +414,22 @@ test("accepts both text documents and image evidence for analysis", async () => 
   assert.equal((await pngResponse.json()).code, "ANALYSIS_NOT_CONFIGURED");
 });
 
-test("blocks a fourth hourly live analysis from the same demo visitor", async () => {
+test("blocks an eleventh hourly live analysis from the same demo visitor", async () => {
   const statuses = [];
-  for (let index = 0; index < 4; index += 1) {
+  for (let index = 0; index < 11; index += 1) {
     const response = await request("/api/analyze", {
       method: "POST",
       headers: { "user-agent": "test-demo-limit" },
       body: new FormData(),
     });
     statuses.push(response.status);
-    if (index === 3) {
-      assert.equal(response.headers.get("x-ratelimit-limit"), "3");
+    if (index === 10) {
+      assert.equal(response.headers.get("x-ratelimit-limit"), "10");
       assert.equal(response.headers.get("x-ratelimit-remaining"), "0");
       assert.ok(Number(response.headers.get("retry-after")) > 0);
     }
   }
-  assert.deepEqual(statuses, [400, 400, 400, 429]);
+  assert.deepEqual(statuses, [...Array(10).fill(400), 429]);
 });
 
 test("validates project assistant questions before model use", async () => {

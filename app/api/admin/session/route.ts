@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { adminAuthConfigured, readAdminSession } from "@/lib/admin-auth";
 
+import { publicAnalysisHourlyLimit } from "@/lib/usage-limits";
+
 export const runtime = "edge";
 
 export async function GET(request: Request) {
@@ -11,7 +13,7 @@ export async function GET(request: Request) {
       authenticated: Boolean(session),
       role: session ? "admin" : "demo",
       displayName: session ? "Admin reviewer" : "Demo reviewer",
-      rateLimit: session ? "unlimited" : "3 per hour",
+      rateLimit: session ? "unlimited" : `${publicAnalysisHourlyLimit} per hour`,
     },
     { headers: { "cache-control": "no-store" } },
   );

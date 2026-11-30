@@ -15,6 +15,8 @@ import {
 } from "lucide-react";
 import { FormEvent, useEffect, useRef, useState } from "react";
 
+import { publicAnalysisHourlyLimit } from "@/lib/usage-limits";
+
 type SessionState = {
   configured: boolean;
   authenticated: boolean;
@@ -26,7 +28,7 @@ const defaultSession: SessionState = {
   configured: true,
   authenticated: false,
   displayName: "Demo reviewer",
-  rateLimit: "3 per hour",
+  rateLimit: `${publicAnalysisHourlyLimit} per hour`,
 };
 
 export function SiteHeader({
@@ -172,7 +174,7 @@ export function SiteHeader({
                   {session.authenticated
                     ? "Unlimited AI analysis"
                     : demoContext
-                      ? "3 AI runs / hour"
+                      ? `${publicAnalysisHourlyLimit} AI runs / hour`
                       : "Public demo · rate limited"}
                 </small>
               </span>
@@ -217,7 +219,7 @@ export function SiteHeader({
                   <span>
                     <small>Analysis access</small>
                     <strong>
-                      {session.authenticated ? "Unlimited" : "3 runs / hour"}
+                      {session.authenticated ? "Unlimited" : `${publicAnalysisHourlyLimit} runs / hour`}
                     </strong>
                   </span>
                   <span>
