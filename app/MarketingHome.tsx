@@ -285,7 +285,7 @@ export function MarketingHome() {
             <ProductCardImage
               src="/media/products/workflow-orchestrator-preview.webp"
               alt="Illustration of a VerdaTrace workflow from document intake and spatial evidence through human review to a report."
-              label="Workflow preview"
+              label="Human-reviewed workflow"
               signal="13 controlled steps"
               actionHref="/demo/workflows"
               actionLabel="Open Workflow Orchestrator"

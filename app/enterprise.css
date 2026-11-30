@@ -6707,6 +6707,10 @@
 }
 
 /* Research */
+.research-page {
+  overflow-x: clip;
+}
+
 .cc-research-hero {
   position: relative;
   min-height: calc(100svh - 76px);
@@ -12827,7 +12831,7 @@
   }
 
   .cc-research-section {
-    grid-template-columns: 50px 1fr;
+    grid-template-columns: 50px minmax(0, 1fr);
     gap: 18px;
   }
 
@@ -13298,7 +13302,7 @@
   .cc-research-section {
     min-height: 0;
     padding: 75px 19px;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .cc-research-number {
