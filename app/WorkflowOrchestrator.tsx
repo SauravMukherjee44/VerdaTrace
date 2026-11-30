@@ -270,13 +270,9 @@ export function WorkflowOrchestrator({
     });
   }, [replayIndex, selectedRun.steps]);
 
-  const completionPercent = Math.round(
-    (displayedSteps.filter((step) =>
-      ["completed", "skipped"].includes(step.status),
-    ).length /
-      selectedRun.steps.length) *
-      100,
-  );
+  const settledSteps = displayedSteps.filter((step) => ["completed", "skipped"].includes(step.status)).length;
+  const approvalCount = selectedRun.steps.filter((step) => step.approvalRequired).length;
+  const recorded = selectedRun.source === "recorded_sample";
 
   useEffect(() => {
     fetch("/api/workflow-session", { cache: "no-store" })
@@ -628,131 +624,35 @@ export function WorkflowOrchestrator({
     <section className="workflow-section" id="workflow-orchestrator">
       <div className="workflow-section-heading">
         <div>
-          <span className="workflow-screen-tag">
-            <Sparkles size={13} /> Guided sandbox demo · Orchestrate evidence into approved action
-          </span>
-          <small>Screen 03 · Workflow orchestrator</small>
+          <a className="workflow-back" href="/demo">VerdaTrace products</a>
           <h1 className="workspace-product-title">Workflow Orchestrator</h1>
-          <p>
-            Move from source evidence to an approved action through one clear,
-            measurable workflow.
-          </p>
+          <p>Build a review from documents and spatial evidence. Inspect each result and record approvals before acting.</p>
         </div>
-        <div className="workflow-heading-status">
-          <span><ShieldCheck size={16} /><b>3</b><small>approval gates</small></span>
-          <span><History size={16} /><b>13</b><small>traceable stages</small></span>
+        <div className="workflow-heading-actions">
+          <a href="#workflow-editor"><Settings2 size={16} aria-hidden="true" /> Configure a run</a>
+          <button type="button" disabled={tourIndex !== null} onClick={() => setTourIndex(0)}><CircleHelp size={16} aria-hidden="true" /> Guided tour</button>
         </div>
       </div>
 
       <div className="workflow-window">
         <header className="workflow-titlebar">
-          <div className="workflow-window-dots" aria-hidden="true">
-            <i /><i /><i />
-          </div>
           <div className="workflow-titlebar-project">
-            <Bot size={15} />
+            <span className="workflow-project-icon"><GitBranch size={18} aria-hidden="true" /></span>
             <span>
-              <strong>VerdaTrace · Operations Agent</strong>
-              <small>FP/KA/ROAD/7440/2014</small>
+              <strong>Review workspace</strong>
+              <small>{selectedRun.projectName}</small>
             </span>
           </div>
           <div className="workflow-titlebar-status">
-            <span className="is-recorded"><i /> Recorded sample</span>
-            <span>{completionPercent}% complete</span>
-            <button type="button" aria-label="Start guided workflow tour" title="Start guided workflow tour" disabled={tourIndex !== null} onClick={() => setTourIndex(0)}><CircleHelp size={17} /></button>
+            <span className="workflow-status" data-status={replayIndex === null ? selectedRun.status : "running"}>
+              <span aria-hidden="true" />{recorded ? (replayIndex === null ? "Recorded sample" : "Replaying sample") : selectedRun.status.replaceAll("_", " ")}
+            </span>
+            <span><ShieldCheck size={15} aria-hidden="true" /> {approvalCount} approval {approvalCount === 1 ? "gate" : "gates"}</span>
           </div>
         </header>
         <VoiceReview gateway={voiceGateway} product="workflow" onWorkspaceAction={actOnWorkflow} requiresTicket={voiceRequiresTicket} />
 
         <div className="workflow-layout">
-          <aside className="workflow-left-rail" data-workflow-tour="templates">
-            <section>
-              <header>
-                <span>Workflow templates</span>
-                <Settings2 size={14} />
-              </header>
-              <div className="workflow-template-list">
-                {workflowTemplates.map((template, index) => (
-                  (() => {
-                    const TemplateIcon = templateIcon[index] ?? Network;
-                    return (
-                      <button
-                        key={template.id}
-                        data-template={template.id}
-                        className={selectedTemplateId === template.id ? "active" : ""}
-                        aria-pressed={selectedTemplateId === template.id}
-                        title={template.description}
-                        onClick={() => {
-                          setSelectedTemplateId(template.id);
-                          setDisabledSteps(new Set());
-                          setStepOrder(template.steps.map((step) => step.id));
-                        }}
-                      >
-                        <span className="workflow-template-icon"><TemplateIcon size={16} /></span>
-                        <span>
-                          <strong>{template.name}</strong>
-                          <small>{template.steps.length} steps · {template.estimatedMinutes} min</small>
-                        </span>
-                        <ChevronDown size={13} />
-                      </button>
-                    );
-                  })()
-                ))}
-              </div>
-            </section>
-
-            <section className="workflow-run-history">
-              <header><span>Recent runs</span><History size={14} /></header>
-              {recentRuns.map((run) => (
-                <button
-                  key={run.id}
-                  className={selectedRun.id === run.id ? "active" : ""}
-                  onClick={() => {
-                    setSelectedRun(run);
-                    setSelectedStepId(run.steps[0]?.id ?? "intake");
-                  }}
-                >
-                  <span className={`run-state state-${run.status}`}><i /></span>
-                  <span>
-                    <strong>{run.source === "recorded_sample" ? "Sample · complete review" : run.templateName}</strong>
-                    <small>{run.status.replace("_", " ")} · {run.steps.length} steps</small>
-                  </span>
-                </button>
-              ))}
-            </section>
-
-            <section className="workflow-integrations" data-workflow-tour="integrations">
-              <header><span>Connections</span><Link2 size={14} /></header>
-              <div>
-                <span data-provider="gmail"><i><Mail size={14} /></i><b>Gmail</b><em>{connections.find((item) => item.provider === "gmail")?.status ?? "Off"}</em></span>
-                <span data-provider="drive"><i><FolderUp size={14} /></i><b>Drive</b><em>{connections.find((item) => item.provider === "drive")?.status ?? "Off"}</em></span>
-                <span data-provider="webhook"><i><Webhook size={14} /></i><b>Webhook</b><em>{connections.find((item) => item.provider === "webhook")?.status ?? "Off"}</em></span>
-              </div>
-              {session.configured ? <div className="workflow-connection-actions">
-                {(["gmail", "drive"] as const).map((provider) => (
-                  <button
-                    key={provider}
-                    onClick={() => {
-                      window.location.assign(session.authenticated
-                        ? `/api/workflow-integrations/${provider}/connect?returnTo=%2Fdemo%2Fworkflows`
-                        : "/api/workflow-auth/google?returnTo=%2Fdemo%2Fworkflows");
-                    }}
-                  >
-                    <Unplug size={12} /> <span>{connections.some((item) => item.provider === provider && item.status === "connected") ? "Reconnect" : "Connect"} {provider}</span>
-                  </button>
-                ))}
-              </div> : <p className="workflow-demo-availability">Connections are available in configured workspaces.</p>}
-            </section>
-
-            <div className="workflow-quota-card">
-              <Gauge size={15} />
-              <span>
-                <strong>{session.authenticated ? `${workflowRunLimits.hourly} runs / hour` : "Demo replay"}</strong>
-                <small>{session.authenticated ? `${workflowRunLimits.daily} daily · one active` : "Replay does not consume quota"}</small>
-              </span>
-            </div>
-          </aside>
-
           <section className="workflow-main" aria-label="Workflow timeline" data-workflow-tour="timeline">
             <header className="workflow-run-header">
               <div>
@@ -794,6 +694,12 @@ export function WorkflowOrchestrator({
               </div>
             </header>
 
+            <div className="workflow-trace-summary">
+              <div><strong>Run timeline</strong><span>{settledSteps} of {selectedRun.steps.length} steps settled</span></div>
+              <progress value={settledSteps} max={Math.max(1, selectedRun.steps.length)} aria-label="Workflow step progress" />
+              <a href="#workflow-step-inspector">Step inspector</a>
+            </div>
+
             {replayIndex !== null && (
               <div className="workflow-replay-banner" role="status">
                 <Play size={13} /> Recorded replay · no live service is running
@@ -809,44 +715,44 @@ export function WorkflowOrchestrator({
                   <li key={step.id} className={`state-${step.status} ${isSelected ? "selected" : ""}`}>
                     <button
                       data-kind={step.kind}
-                      title={`${step.label} — ${step.outputSummary ?? step.description}`}
+                      data-approval={step.approvalRequired || undefined}
+                      title={step.label}
                       aria-label={`${step.label}, ${formatStatus(step.status)}`}
+                      aria-pressed={isSelected}
                       onClick={() => selectStep(step)}
                       onKeyDown={(event: KeyboardEvent<HTMLButtonElement>) => {
                         if (!["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp"].includes(event.key)) return;
                         event.preventDefault();
                         const direction = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : -1;
                         const next = displayedSteps[index + direction];
-                        if (next) selectStep(next);
+                        if (next) {
+                          selectStep(next);
+                          event.currentTarget.closest("ol")?.querySelectorAll<HTMLButtonElement>("li > button")[index + direction]?.focus();
+                        }
                       }}
                     >
                       <span className="workflow-step-index">{String(index + 1).padStart(2, "0")}</span>
-                      <span className="workflow-step-icon">
-                        {step.status === "completed" ? <Check size={15} /> : <Icon size={15} />}
-                        {step.status === "running" && <i />}
-                      </span>
+                      <span className="workflow-step-icon"><Icon size={15} aria-hidden="true" /></span>
                       <span className="workflow-step-copy">
-                        <small>{step.kind.replaceAll("_", " ")}</small>
                         <strong>{step.label}</strong>
-                        <em>{step.outputSummary ?? step.description}</em>
+                        {step.approvalRequired && <small><ShieldCheck size={12} aria-hidden="true" /> Human gate</small>}
                       </span>
                       <span className="workflow-step-meta">
-                        <small>{formatDuration(step.durationMs)}</small>
+                        {step.durationMs !== null && <small>{formatDuration(step.durationMs)}</small>}
                         <b>{formatStatus(step.status)}</b>
                       </span>
                     </button>
-                    {index < displayedSteps.length - 1 && <span className="workflow-edge" aria-hidden="true"><i /></span>}
                   </li>
                 );
               })}
             </ol>
           </section>
 
-          <aside className="workflow-inspector" data-workflow-tour="inspector">
+          <aside className="workflow-inspector" id="workflow-step-inspector" aria-label="Step inspector" data-workflow-tour="inspector">
             {selectedStep && (
               <>
                 <header>
-                  <span>Step inspector</span>
+                  <h2>Step inspector</h2>
                   <strong className={`state-${selectedStep.status}`}>
                     <i /> {formatStatus(selectedStep.status)}
                   </strong>
@@ -871,7 +777,7 @@ export function WorkflowOrchestrator({
                 </div>
 
                 <section className="workflow-output-card">
-                  <span>Recorded output</span>
+                  <h4>Step output</h4>
                   <p>{selectedStep.outputSummary ?? "No output has been produced."}</p>
                   {selectedStep.outputRef && (
                     <button onClick={() => openOutput(selectedStep.outputRef)}>
@@ -954,11 +860,99 @@ export function WorkflowOrchestrator({
               </>
             )}
           </aside>
+
+          <aside className="workflow-left-rail" data-workflow-tour="templates">
+            <section>
+              <header>
+                <span>Workflow templates</span>
+                <Settings2 size={14} />
+              </header>
+              <div className="workflow-template-list">
+                {workflowTemplates.map((template, index) => (
+                  (() => {
+                    const TemplateIcon = templateIcon[index] ?? Network;
+                    return (
+                      <button
+                        key={template.id}
+                        data-template={template.id}
+                        className={selectedTemplateId === template.id ? "active" : ""}
+                        aria-pressed={selectedTemplateId === template.id}
+                        title={template.description}
+                        onClick={() => {
+                          setSelectedTemplateId(template.id);
+                          setDisabledSteps(new Set());
+                          setStepOrder(template.steps.map((step) => step.id));
+                        }}
+                      >
+                        <span className="workflow-template-icon"><TemplateIcon size={16} /></span>
+                        <span>
+                          <strong>{template.name}</strong>
+                          <small>{template.steps.length} steps · {template.estimatedMinutes} min</small>
+                        </span>
+                        <ChevronDown size={13} />
+                      </button>
+                    );
+                  })()
+                ))}
+              </div>
+            </section>
+
+            <section className="workflow-run-history">
+              <header><span>Recent runs</span><History size={14} /></header>
+              {recentRuns.map((run) => (
+                <button
+                  key={run.id}
+                  className={selectedRun.id === run.id ? "active" : ""}
+                  onClick={() => {
+                    setSelectedRun(run);
+                    setSelectedStepId(run.steps[0]?.id ?? "intake");
+                  }}
+                >
+                  <span className="run-state" data-status={run.status} aria-hidden="true" />
+                  <span>
+                    <strong>{run.source === "recorded_sample" ? "Sample · complete review" : run.templateName}</strong>
+                    <small>{run.status.replace("_", " ")} · {run.steps.length} steps</small>
+                  </span>
+                </button>
+              ))}
+            </section>
+
+            <section className="workflow-integrations" data-workflow-tour="integrations">
+              <header><span>Connections</span><Link2 size={14} /></header>
+              <div>
+                <span data-provider="gmail"><i><Mail size={14} /></i><b>Gmail</b><em>{connections.find((item) => item.provider === "gmail")?.status ?? "Off"}</em></span>
+                <span data-provider="drive"><i><FolderUp size={14} /></i><b>Drive</b><em>{connections.find((item) => item.provider === "drive")?.status ?? "Off"}</em></span>
+                <span data-provider="webhook"><i><Webhook size={14} /></i><b>Webhook</b><em>{connections.find((item) => item.provider === "webhook")?.status ?? "Off"}</em></span>
+              </div>
+              {session.configured ? <div className="workflow-connection-actions">
+                {(["gmail", "drive"] as const).map((provider) => (
+                  <button
+                    key={provider}
+                    onClick={() => {
+                      window.location.assign(session.authenticated
+                        ? `/api/workflow-integrations/${provider}/connect?returnTo=%2Fdemo%2Fworkflows`
+                        : "/api/workflow-auth/google?returnTo=%2Fdemo%2Fworkflows");
+                    }}
+                  >
+                    <Unplug size={12} /> <span>{connections.some((item) => item.provider === provider && item.status === "connected") ? "Reconnect" : "Connect"} {provider}</span>
+                  </button>
+                ))}
+              </div> : <p className="workflow-demo-availability">Connections are available in configured workspaces.</p>}
+            </section>
+
+            <div className="workflow-quota-card">
+              <Gauge size={15} />
+              <span>
+                <strong>{session.authenticated ? `${workflowRunLimits.hourly} runs / hour` : "Demo replay"}</strong>
+                <small>{session.authenticated ? `${workflowRunLimits.daily} daily · one active` : "Replay does not consume quota"}</small>
+              </span>
+            </div>
+          </aside>
         </div>
 
-        <form className="workflow-composer" onSubmit={startRun} data-workflow-tour="composer">
+        <form className="workflow-composer" id="workflow-editor" onSubmit={startRun} data-workflow-tour="composer" aria-labelledby="workflow-editor-heading">
           <div className="workflow-composer-topline">
-            <span><Sparkles size={14} /> Configure a controlled run</span>
+            <h2 id="workflow-editor-heading">Workflow editor</h2>
             <small>{selectedTemplate.steps.length - disabledSteps.size} active steps · {files.length}/{MAX_FILES} files</small>
           </div>
 
@@ -1046,6 +1040,7 @@ export function WorkflowOrchestrator({
               />
             </label>}
             <textarea
+              aria-label="Workflow instruction"
               value={instruction}
               onChange={(event) => setInstruction(event.target.value)}
               placeholder="Describe the review outcome you need…"

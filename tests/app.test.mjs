@@ -113,8 +113,11 @@ test("renders spatial evidence and the recorded workflow on their dedicated rout
   const workflowHtml = await workflow.text();
   assert.match(spatialHtml, /Spatial Workbench/);
   assert.match(spatialHtml, /Show land cover in swipe view/);
+  assert.match(spatialHtml, /Map actions/);
   assert.match(workflowHtml, /Recorded sample run/);
   assert.match(workflowHtml, /Which steps require human approval/);
+  assert.match(workflowHtml, /aria-label="Workflow step progress"/);
+  assert.match(workflowHtml, /id="workflow-editor"/);
   assert.doesNotMatch(workflowHtml, /Speak workflow instruction/);
 });
 

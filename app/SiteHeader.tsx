@@ -4,8 +4,11 @@
 import {
   ArrowRight,
   ChevronDown,
+  FileSearch,
+  GitBranch,
   KeyRound,
   LogOut,
+  MapPinned,
   Menu,
   ShieldCheck,
   X,
@@ -397,6 +400,21 @@ export function SiteFooter() {
         </div>
       </div>
 
+      <nav className="cc-footer-products" aria-label="Product workspaces">
+        <a href="/demo/case-intelligence">
+          <span><FileSearch size={21} aria-hidden="true" /></span>
+          <span><strong>Case Intelligence</strong><small>Find the condition in force and open its source.</small></span>
+        </a>
+        <a href="/demo/spatial-evidence">
+          <span><MapPinned size={21} aria-hidden="true" /></span>
+          <span><strong>Spatial Evidence</strong><small>Compare land cover and inspect parcel evidence.</small></span>
+        </a>
+        <a href="/demo/workflows">
+          <span><GitBranch size={21} aria-hidden="true" /></span>
+          <span><strong>Workflow Orchestrator</strong><small>Trace a run and review its approval gates.</small></span>
+        </a>
+      </nav>
+
       <div className="cc-footer-main">
         <div className="cc-footer-brand">
           <a className="cc-brand" href="/" aria-label="VerdaTrace home">
@@ -417,45 +435,31 @@ export function SiteFooter() {
           </p>
           <div className="cc-footer-indicators">
             <span>
-              <i /> Public demo operational
-            </span>
-            <span>
               <ShieldCheck size={13} /> Human review required
             </span>
-            <span>India-based · APAC-focused</span>
           </div>
         </div>
 
-        <div className="cc-footer-links">
+        <nav className="cc-footer-links" aria-label="Site resources">
           <div>
-            <strong>Products</strong>
-            <a href="/demo">Case Intelligence</a>
-            <a href="/demo/spatial-evidence">
-              Dynamic World Spatial Evidence
-            </a>
-            <a href="/demo/workflows">
-              Workflow Orchestrator
-            </a>
-            <a href="/research#spatial">
-              AlphaEarth Similarity Intelligence
-            </a>
-            <a href="/#platform">Agentic capabilities</a>
+            <strong>Explore</strong>
+            <a href="/demo">All demos</a>
+            <a href="/#platform">Platform capabilities</a>
+            <a href="/contact">Contact</a>
           </div>
           <div>
-            <strong>Company</strong>
-            <a href="/research">Research</a>
-            <a href="/#governance">Governance</a>
-            <a href="/contact">Contact</a>
-            <a href="/contact">Request a pilot</a>
+            <strong>Research</strong>
+            <a href="/research#problem">Impact in India</a>
+            <a href="/research#method">Methodology</a>
+            <a href="/research#spatial">Spatial research</a>
           </div>
           <div>
             <strong>Trust &amp; legal</strong>
+            <a href="/#governance">Governance</a>
             <a href="/privacy">Privacy</a>
             <a href="/terms">Terms</a>
-            <a href="/#governance">Responsible AI</a>
-            <a href="/research#method">Methodology</a>
           </div>
-        </div>
+        </nav>
       </div>
 
       <div className="cc-footer-bottom">

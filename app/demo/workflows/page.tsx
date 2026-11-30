@@ -4,6 +4,7 @@ import { SiteFooter, SiteHeader } from "../../SiteHeader";
 import { WorkflowOrchestrator } from "../../WorkflowOrchestrator";
 
 import "../demo-products.css";
+import "./workflow-workspace.css";
 
 export const dynamic = "force-dynamic";
 

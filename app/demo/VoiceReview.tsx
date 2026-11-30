@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown, ExternalLink, Mic, MicOff, Send, Square } from "lucide-react";
+import { AudioLines, Check, ChevronDown, ExternalLink, FileSearch, GitBranch, MapPinned, Mic, MicOff, Send, Square } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 type Evidence = {
@@ -38,7 +38,7 @@ function stopConnection(connection: Connection) {
   if (connection.audio.state !== "closed") void connection.audio.close();
 }
 
-function playAudio(connection: Connection, encoded: string) {
+function playAudio(connection: Connection, encoded: string, onPlaybackEnd: () => void) {
   const bytes = Uint8Array.from(atob(encoded), (byte) => byte.charCodeAt(0));
   const waveform = new DataView(bytes.buffer);
   const buffer = connection.audio.createBuffer(1, Math.floor(bytes.length / 2), 24000);
@@ -53,7 +53,10 @@ function playAudio(connection: Connection, encoded: string) {
   source.start(start);
   connection.playAt = start + buffer.duration;
   connection.playing.add(source);
-  source.onended = () => connection.playing.delete(source);
+  source.onended = () => {
+    connection.playing.delete(source);
+    if (connection.playing.size === 0) onPlaybackEnd();
+  };
 }
 
 export type ReviewProduct = "case" | "spatial" | "workflow";
@@ -64,16 +67,25 @@ export type WorkspaceVoiceAction = (
 
 const products = {
   case: {
+    contextTitle: "Source and evidence",
+    contextIcon: FileSearch,
+    empty: "The source clause and boundary status will appear here when you ask about a parcel.",
     description: "Ask about a clause, evidence gap, or GIS request.",
     guidance: "Ask in Hindi, Hinglish, or English. You can interrupt to correct the parcel.",
     prompts: ["9.54 hectare वाले parcel पर कौन-सी condition लागू है?", "Compare the 9.54 ha and 9.40 ha parcels."],
   },
   spatial: {
+    contextTitle: "Map actions",
+    contextIcon: MapPinned,
+    empty: "Change the comparison view, inspect the current result, or request a new Earth Engine run for the selected boundary.",
     description: "Talk through the map, land-cover changes, and Earth Engine.",
     guidance: "Ask in Hindi, Hinglish, or English. Voice controls use the boundary and results open in this map.",
     prompts: ["Show land cover in swipe view.", "What changed in this comparison?", "Recompute this comparison with Earth Engine."],
   },
   workflow: {
+    contextTitle: "Workflow actions",
+    contextIcon: GitBranch,
+    empty: "Open a step or dictate a draft. Review drafts and approve actions in the workflow workspace.",
     description: "Ask about this run, open a step, or dictate a draft.",
     guidance: "Ask in Hindi, Hinglish, or English. Review the draft and approvals in this workspace.",
     prompts: ["Open the spatial analysis step.", "Which steps require human approval?", "Draft an instruction to review the amended boundary."],
@@ -92,6 +104,7 @@ export function VoiceReview({
   requiresTicket?: boolean;
 }) {
   const settings = products[product];
+  const ContextIcon = settings.contextIcon;
   const panelId = useId();
   const [expanded, setExpanded] = useState(false);
   const [workspaceResult, setWorkspaceResult] = useState("");
@@ -108,26 +121,35 @@ export function VoiceReview({
   const [latency, setLatency] = useState<number>();
   const [message, setMessage] = useState("");
   const connection = useRef<Connection | undefined>(undefined);
+  const attempt = useRef(0);
   const activeTurn = useRef(false);
   const transcript = useRef<HTMLDivElement>(null);
+  const meter = useRef<HTMLSpanElement>(null);
 
   useEffect(() => () => {
-    if (connection.current) stopConnection(connection.current);
+    attempt.current += 1;
+    const current = connection.current;
+    connection.current = undefined;
+    if (current) stopConnection(current);
   }, []);
   useEffect(() => {
     if (transcript.current) transcript.current.scrollTop = transcript.current.scrollHeight;
   }, [entries]);
 
   function end() {
+    attempt.current += 1;
     const current = connection.current;
     connection.current = undefined;
     if (current) stopConnection(current);
+    activeTurn.current = false;
+    meter.current?.style.removeProperty("--voice-level");
     setState("idle");
     setProposal(null);
   }
 
   async function start(useMicrophone: boolean, initialMessage?: string) {
-    if (!gateway || connection.current) return;
+    if (!gateway || connection.current || state === "connecting") return;
+    const attemptId = ++attempt.current;
     setExpanded(true);
     setError("");
     setWorkspaceResult("");
@@ -161,6 +183,11 @@ export function VoiceReview({
         if (!response.ok) throw new Error(result.error ?? "Voice Review could not open a session.");
         ticket = result.ticket;
       }
+      if (attempt.current !== attemptId) {
+        stream?.getTracks().forEach((track) => track.stop());
+        await audio.close();
+        return;
+      }
       const socket = new WebSocket(url);
       const current: Connection = { audio, socket, stream, playing: new Set(), playAt: 0 };
       connection.current = current;
@@ -179,6 +206,7 @@ export function VoiceReview({
       };
       socket.onerror = () => setError("The voice service could not connect.");
       socket.onmessage = ({ data }) => {
+        if (connection.current !== current) return;
         const event = JSON.parse(data);
         if (event.type === "ready") {
           setState("ready");
@@ -193,8 +221,13 @@ export function VoiceReview({
             input.connect(worklet);
             worklet.connect(current.audio.destination);
             worklet.port.onmessage = ({ data }: MessageEvent<ArrayBuffer>) => {
-              if (socket.readyState !== WebSocket.OPEN || socket.bufferedAmount > 16000) return;
+              if (connection.current !== current || socket.readyState !== WebSocket.OPEN) return;
               if (!current.stream?.getAudioTracks().some((track) => track.enabled)) return;
+              const samples = new Int16Array(data);
+              const energy = samples.reduce((total, sample) => total + (sample / 32768) ** 2, 0);
+              const level = Math.min(1, Math.sqrt(energy / samples.length) * 5);
+              meter.current?.style.setProperty("--voice-level", level.toFixed(2));
+              if (socket.bufferedAmount > 16000) return;
               const bytes = String.fromCharCode(...new Uint8Array(data));
               socket.send(JSON.stringify({ type: "audio", data: btoa(bytes) }));
             };
@@ -210,11 +243,13 @@ export function VoiceReview({
           });
         } else if (event.type === "audio") {
           setState("speaking");
-          playAudio(current, event.data);
+          playAudio(current, event.data, () => {
+            if (connection.current === current) setState("ready");
+          });
         } else if (event.type === "interrupted" || event.type === "turnComplete") {
           if (event.type === "interrupted") stopPlayback(current);
           activeTurn.current = false;
-          setState("ready");
+          if (current.playing.size === 0) setState("ready");
         } else if (event.type === "workspaceTool") {
           const handler = action.current;
           if (event.name === "run_earth_engine") setWorkspaceResult("Running Earth Engine…");
@@ -229,8 +264,11 @@ export function VoiceReview({
               socket.send(JSON.stringify({ type: "workspaceResult", id: event.id, result }));
             }
           })().catch(() => {
+            if (connection.current !== current) return;
+            const error = "The workspace action could not finish.";
+            setWorkspaceResult(error);
             if (socket.readyState === WebSocket.OPEN) {
-              socket.send(JSON.stringify({ type: "workspaceResult", id: event.id, result: { error: "The workspace action could not finish." } }));
+              socket.send(JSON.stringify({ type: "workspaceResult", id: event.id, result: { error } }));
             }
           });
         } else if (event.type === "evidence") setEvidence(event.evidence);
@@ -242,6 +280,7 @@ export function VoiceReview({
     } catch (failure) {
       stream?.getTracks().forEach((track) => track.stop());
       if (audio && audio.state !== "closed") await audio.close();
+      if (attempt.current !== attemptId) return;
       setState("idle");
       setError(failure instanceof DOMException && failure.name === "NotAllowedError"
         ? "Microphone access was denied. You can type a question below."
@@ -261,6 +300,7 @@ export function VoiceReview({
 
   function toggleMute() {
     connection.current?.stream?.getAudioTracks().forEach((track) => { track.enabled = muted; });
+    meter.current?.style.removeProperty("--voice-level");
     setMuted(!muted);
   }
 
@@ -270,14 +310,31 @@ export function VoiceReview({
     setMessage("");
   }
 
-  const status = state === "connecting" ? "Connecting…" : state === "speaking" ? "VerdaTrace is speaking" : state === "ready" ? (hasMicrophone && !muted ? "Listening" : "Session ready") : "Ready to start";
+  let signal = "idle";
+  let status = gateway ? "Mic off" : "Voice unavailable";
+  if (state === "connecting") {
+    signal = "connecting";
+    status = "Connecting…";
+  } else if (state === "speaking") {
+    signal = "speaking";
+    status = "VerdaTrace is speaking";
+  } else if (state === "ready") {
+    if (hasMicrophone && !muted) signal = "listening";
+    status = hasMicrophone ? (muted ? "Mic muted" : "Listening") : "Text session";
+  }
 
   return (
-    <section className="voice-review" aria-label="Voice Review">
+    <section className="voice-review" id="voice-review" data-product={product} aria-label="Voice Review">
       <div className="voice-review-bar">
-        <div>
-          <h2><Mic size={17} aria-hidden="true" /> Voice Review</h2>
-          <p>{settings.description}</p>
+        <div className="voice-review-identity">
+          <span className="voice-review-icon"><AudioLines size={22} aria-hidden="true" /></span>
+          <div><h2>Voice Review</h2><p>{settings.description}</p></div>
+        </div>
+        <div className="voice-review-signal" data-signal={signal}>
+          <span className="voice-review-wave" ref={meter} aria-hidden="true">
+            <i /><i /><i /><i /><i /><i /><i /><i /><i />
+          </span>
+          <span role="status">{status}</span>
         </div>
         <div className="voice-review-controls">
           {state === "idle" || state === "connecting" ? (
@@ -285,7 +342,7 @@ export function VoiceReview({
           ) : (
             <>
               {hasMicrophone && <button type="button" onClick={toggleMute}>{muted ? <Mic size={17} /> : <MicOff size={17} />}{muted ? "Unmute" : "Mute"}</button>}
-              <button type="button" onClick={end}><Square size={15} /> End review</button>
+              <button className="voice-review-stop" type="button" onClick={end}><Square size={15} /> End review</button>
             </>
           )}
           <button className="voice-review-secondary" type="button" aria-expanded={expanded} aria-controls={panelId} onClick={() => setExpanded(!expanded)}>
@@ -293,51 +350,60 @@ export function VoiceReview({
           </button>
         </div>
       </div>
-      {!expanded && !gateway && <p className="voice-review-warning">Live voice is unavailable on this deployment.</p>}
-      {workspaceResult && <p className="voice-review-status" role="status">{workspaceResult}</p>}
-      <div id={panelId} className={'voice-review-grid' + (product === "case" ? " voice-review-case" : "")} hidden={!expanded}>
+      {!expanded && workspaceResult && <p className="voice-review-notice" role="status">{workspaceResult}</p>}
+      <div id={panelId} className="voice-review-grid" hidden={!expanded}>
         <section className="voice-review-panel" aria-label="Review conversation">
+          <div className="voice-review-panel-heading">
+            <h3>Conversation</h3>
+            {latency !== undefined && <small title="From last transcript update to first audio">{latency} ms to audio</small>}
+          </div>
           <p>{settings.guidance}</p>
-          <p className="voice-review-status" role="status">{gateway ? status : "Live voice is unavailable on this deployment."}{latency !== undefined ? " · " + latency + " ms from last transcript update to first audio" : ""}</p>
+          {!gateway && <p className="voice-review-warning">Live voice is unavailable on this deployment.</p>}
           {error && <p className="voice-review-warning" role="alert">{error}</p>}
+          <div className="voice-review-log" ref={transcript} aria-label="Review transcript">
+            {entries.length ? entries.map((entry, index) => (
+              <div key={index} className="voice-review-turn" data-role={entry.role}>
+                <strong>{entry.role === "agent" ? "VerdaTrace" : "You"}</strong><p>{entry.text}</p>
+              </div>
+            )) : <p className="voice-review-empty">Start speaking or type a question to see the transcript here.</p>}
+          </div>
           <div className="voice-review-questions">
             {settings.prompts.map((prompt) => <button type="button" key={prompt} disabled={!gateway || state === "connecting"} onClick={() => sendText(prompt)}>{prompt}</button>)}
           </div>
           <form onSubmit={submit}>
-            <input aria-label="Type a question" placeholder="Type a question" value={message} onChange={(event) => setMessage(event.target.value)} maxLength={600} />
+            <input aria-label="Type a question" placeholder="Type a question" value={message} onChange={(event) => setMessage(event.target.value)} maxLength={600} disabled={!gateway} />
             <button type="submit" disabled={!gateway || state === "connecting" || !message.trim()} aria-label="Send question"><Send size={17} /></button>
           </form>
-          <div className="voice-review-log" ref={transcript} aria-label="Review transcript">
-            {entries.map((entry, index) => <p key={index}><strong>{entry.role === "agent" ? "VerdaTrace" : "You"}</strong> {entry.text}</p>)}
-          </div>
         </section>
-        {product === "case" && <section className="voice-review-panel" aria-label="Source and evidence">
-          <h2>Source and evidence</h2>
+        <section className="voice-review-panel voice-review-context" aria-label={settings.contextTitle}>
+          <div className="voice-review-panel-heading"><h3>{settings.contextTitle}</h3><ContextIcon size={18} aria-hidden="true" /></div>
+          {workspaceResult && <p className="voice-review-notice" role="status">{workspaceResult}</p>}
           {evidence ? (
             <>
-              <h3>{evidence.area} · {evidence.clause}</h3>
+              <h4>{evidence.area} · {evidence.clause}</h4>
               <p>{evidence.duty}</p>
               {evidence.previousDuty && <p><strong>Previous duty</strong> {evidence.previousDuty}</p>}
               <p>{evidence.boundary}</p>
               <p><a href={evidence.source} target="_blank" rel="noopener">Open official amendment <ExternalLink size={13} aria-hidden="true" /></a></p>
               <p>{evidence.retrieval}</p>
             </>
-          ) : <p>The source clause and boundary status will appear here when you ask about a parcel.</p>}
+          ) : <p>{settings.empty}</p>}
+          {product === "workflow" && <p><a href="#workflow-editor">Open the workflow editor</a></p>}
           {proposal && (
             <div className="voice-review-task">
-              <h3>Proposed evidence request</h3>
+              <h4>Proposed evidence request</h4>
               <p>{proposal.title} · {proposal.owner}</p>
-              <button type="button" disabled={!proposal.ready} onClick={() => connection.current?.socket.send(JSON.stringify({ type: "confirm", id: proposal.id }))}>Confirm request</button>
+              <button type="button" disabled={!proposal.ready || state === "idle"} onClick={() => connection.current?.socket.send(JSON.stringify({ type: "confirm", id: proposal.id }))}>Confirm request</button>
             </div>
           )}
           {task && (
             <div className="voice-review-task" role="status">
-              <h3><Check size={16} /> Evidence request saved</h3>
+              <h4><Check size={16} /> Evidence request saved</h4>
               <p>{task.title} · {task.owner}</p>
               <small>Reference {task.id.slice(0, 8).toUpperCase()}</small>
             </div>
           )}
-        </section>}
+        </section>
       </div>
     </section>
   );
