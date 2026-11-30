@@ -4,6 +4,8 @@ import { WorkflowOrchestrator } from "../../WorkflowOrchestrator";
 
 import "../demo-products.css";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = { title: "Workflow Orchestrator | VerdaTrace" };
 
 export default function Page() {
