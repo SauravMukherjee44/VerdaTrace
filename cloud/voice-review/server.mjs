@@ -331,6 +331,9 @@ sockets.on("connection", async (ws, context) => {
         responseModalities: [Modality.AUDIO],
         inputAudioTranscription: field ? { languageCodes: ["en-IN", "hi-IN"] } : {},
         outputAudioTranscription: {},
+        ...(field && { realtimeInputConfig: {
+          automaticActivityDetection: { prefixPaddingMs: 100, silenceDurationMs: 300 },
+        } }),
         systemInstruction: workspace?.instruction ?? instruction,
         tools: workspace ? [{ functionDeclarations: workspace.declarations }] : tools,
       },

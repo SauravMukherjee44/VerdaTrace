@@ -66,11 +66,16 @@ export async function dispatchFieldRun(runId: string, owner: string) {
   if (!claim) return;
   try {
     await dispatchWorkflow("verdatrace:workflow-start", { runId, ownerId: owner, fieldInspection: true });
-    await db.sql`UPDATE field_inspections SET dispatched_at = ${Date.now()} WHERE run_id = ${runId}`;
+    await markFieldDispatched(runId);
   } catch (error) {
     await db.sql`UPDATE field_inspections SET dispatch_after = ${Date.now() + 5_000} WHERE run_id = ${runId} AND dispatched_at IS NULL`;
     throw error;
   }
+}
+
+export async function markFieldDispatched(runId: string) {
+  const db = await database();
+  await db.sql`UPDATE field_inspections SET dispatched_at = ${Date.now()} WHERE run_id = ${runId}`;
 }
 
 export async function pendingFieldDispatches() {
