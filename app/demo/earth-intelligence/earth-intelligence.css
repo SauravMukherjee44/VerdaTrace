@@ -101,3 +101,16 @@
 @media (max-width: 660px) {
   .earth-watch-observations li { grid-template-columns: minmax(0,1fr); }
 }
+
+.field-draft { border-top: 1px solid #d4dfe2; margin-top: 1rem; padding-top: .85rem; }
+.field-draft label { display: grid; gap: .3rem; margin-block: .55rem; font-weight: 600; }
+.field-draft :is(input:not([type=checkbox]), textarea, select) { width: 100%; padding: .55rem; border: 1px solid #a8bbc1; border-radius: .4rem; background: #fff; color: #132820; font: inherit; }
+.field-draft-options, .field-draft-actions { display: flex; gap: .55rem; align-items: end; flex-wrap: wrap; }
+.field-draft-options label:first-child { display: flex; align-items: center; }
+.field-draft-options label:last-child { flex: 1 1 9rem; }
+.field-draft-actions button, .field-review button { border: 1px solid #176451; border-radius: .45rem; background: #e8f5ef; color: #154437; padding: .5rem .65rem; font: inherit; cursor: pointer; }
+.field-draft-actions button:disabled { opacity: .5; cursor: default; }
+.field-review { max-width: 50rem; margin: 3rem auto; padding: 1rem; color: #172920; }
+.field-review section { border-block-start: 1px solid #b0c6bd; padding-block: 1rem; margin-block: .8rem; }
+.field-review textarea { width: 100%; min-height: 5rem; padding: .6rem; margin-block: .5rem; border: 1px solid #8daea0; border-radius: .4rem; }
+.field-review button { margin-inline-end: .55rem; }

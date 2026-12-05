@@ -5,7 +5,8 @@ import { GoogleGenAI, Modality, Type } from "@google/genai";
 import { GoogleAuth } from "google-auth-library";
 import { WebSocket, WebSocketServer } from "ws";
 import caseFile from "./zeenath.json" with { type: "json" };
-import { isVoiceProduct, workspaceProducts } from "./product-tools.mjs";
+import { createFieldSession } from "./field-inspection.mjs";
+import { fieldWorkspace, isVoiceProduct, workspaceProducts } from "./product-tools.mjs";
 
 const { GOOGLE_CLOUD_PROJECT, DISCOVERY_SERVING_CONFIG } = process.env;
 const location = process.env.GOOGLE_CLOUD_LOCATION || "asia-south1";
@@ -65,7 +66,7 @@ const reviewIdPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 async function admitSession(ticket, context) {
   if (!ticketSecret) {
     const hostname = new URL(context.origin).hostname;
-    return hostname === "localhost" || hostname === "127.0.0.1";
+    return hostname === "localhost" || hostname === "127.0.0.1" ? {} : false;
   }
   if (ticketSecret.length < 32 || typeof ticket !== "string" || ticket.length > 2048) return false;
   const parts = ticket.split(".");
@@ -83,7 +84,7 @@ async function admitSession(ticket, context) {
     await db.collection("voiceSessionTickets").doc(claims.jti).create({
       expiresAt: new Date(claims.exp * 1000),
     });
-    return true;
+    return claims;
   } catch {
     return false;
   }
@@ -131,8 +132,13 @@ server.on("upgrade", (req, socket, head) => {
 });
 
 sockets.on("connection", async (ws, context) => {
-  const workspace = workspaceProducts[context.product];
+  let workspace = workspaceProducts[context.product];
+  let field;
+  let inputTranscript = "";
+  let inputActive = false;
+  let suppressAudio = false;
   const requests = new Map();
+  const cancelledCalls = new Set();
   let session;
   let reviewId;
   let selectedParcel;
@@ -172,8 +178,33 @@ sockets.on("connection", async (ws, context) => {
     return result;
   }
 
+  const fieldAction = (work) => Promise.resolve().then(work).then((result) => {
+    if (result?.error) send("error", { message: result.error });
+  }).catch((error) => send("error", { message: error instanceof Error ? error.message : "The field action failed." }));
+
   async function runTool(call) {
     const args = call.args ?? {};
+    if (field && call.name === "get_earth_evidence") {
+      const response = await fetch(new URL("/api/field-inspection", context.origin), {
+        redirect: "error", signal: AbortSignal.timeout(5000),
+      });
+      if (!response.ok) return { error: "The published evidence could not be loaded." };
+      const { comparison, ...evidence } = await response.json();
+      if (comparison?.latest) evidence.mapAvailable = Boolean(comparison.tiles);
+      return evidence;
+    }
+    if (field && call.name === "save_field_observation") return field.save(args);
+    if (field && call.name === "read_field_report") {
+      suppressAudio = true;
+      try {
+        const result = await field.read();
+        if (result.error) suppressAudio = false;
+        return result;
+      } catch (error) {
+        suppressAudio = false;
+        throw error;
+      }
+    }
     if (workspace) {
       if (!workspace.declarations.some(({ name }) => name === call.name)) {
         return { error: "This tool is unavailable in the selected workspace." };
@@ -244,12 +275,28 @@ sockets.on("connection", async (ws, context) => {
   ws.on("message", (raw) => {
     try {
       const input = JSON.parse(raw.toString());
-      if (input.type === "workspaceResult" && workspace && input.result &&
+      if (field && input.type === "fieldEdit" && input.report && typeof input.report === "object") {
+        void fieldAction(() => field.save(input.report));
+      } else if (field && input.type === "fieldRead") {
+        void fieldAction(() => field.read());
+      } else if (field && input.type === "fieldPlayed") {
+        field.played(input.id, input.version);
+      } else if (field && input.type === "fieldSend") {
+        void fieldAction(async () => {
+          if (!await field.submit("button", input.version)) return { error: "Listen to the latest full read-back before sending." };
+        });
+      } else if (field && input.type === "fieldDirty") {
+        field.dirty();
+      } else if (field && input.type === "fieldInterrupt") {
+        field.interrupt();
+      } else if (input.type === "workspaceResult" && workspace && input.result &&
           typeof input.result === "object" && !Array.isArray(input.result) && raw.length <= 12_000) {
         requests.get(input.id)?.finish(input.result);
       } else if (input.type === "audio" && session && reviewId && typeof input.data === "string" && input.data.length <= 32000) {
         session.sendRealtimeInput({ audio: { data: input.data, mimeType: "audio/pcm;rate=16000" } });
       } else if (input.type === "text" && session && reviewId && typeof input.text === "string" && input.text.length <= 600) {
+        field?.inputStarted();
+        if (field) void fieldAction(() => field.finishVoice(input.text));
         latestUserText = input.text;
         latestInputAt = performance.now();
         measured = false;
@@ -264,18 +311,25 @@ sockets.on("connection", async (ws, context) => {
 
   try {
     const identity = await handshake;
-    if (!identity || !(await admitSession(identity.ticket, context))) {
+    const claims = identity && await admitSession(identity.ticket, context);
+    if (!claims) {
       send("error", { message: "The voice session could not be authorized. Refresh and try again." });
       ws.close(1008);
       return;
     }
     if (ws.readyState !== WebSocket.OPEN) return;
     reviewId = identity.reviewId;
+    if (context.product === "earth" && claims.field === true && ticketSecret) {
+      workspace = fieldWorkspace;
+      field = createFieldSession({ origin: context.origin, secret: ticketSecret, officer: claims.officer,
+        officerExpires: claims.officerExpires, id: reviewId, auth, send });
+      await field.load().catch(() => send("error", { message: "The saved inspection could not be loaded." }));
+    }
     session = await ai.live.connect({
       model,
       config: {
         responseModalities: [Modality.AUDIO],
-        inputAudioTranscription: {},
+        inputAudioTranscription: field ? { languageCodes: ["en-IN", "hi-IN"] } : {},
         outputAudioTranscription: {},
         systemInstruction: workspace?.instruction ?? instruction,
         tools: workspace ? [{ functionDeclarations: workspace.declarations }] : tools,
@@ -291,6 +345,21 @@ sockets.on("connection", async (ws, context) => {
               thought: part.thought === true,
             })));
           }
+          if (field && content?.inputTranscription) {
+            if (!inputActive && content.inputTranscription.text?.trim()) {
+              inputActive = true;
+              inputTranscript = "";
+              field.inputStarted();
+              suppressAudio = false;
+            }
+            inputTranscript = (inputTranscript + (content.inputTranscription.text ?? "")).slice(-900);
+            if (content.inputTranscription.finished) {
+              const finished = inputTranscript;
+              inputActive = false;
+              inputTranscript = "";
+              void fieldAction(() => field.finishVoice(finished));
+            }
+          }
           if (content?.inputTranscription?.text) {
             latestUserText = (latestUserText + content.inputTranscription.text).slice(-600);
             latestInputAt = performance.now();
@@ -298,17 +367,18 @@ sockets.on("connection", async (ws, context) => {
             send("transcript", { role: "reviewer", text: content.inputTranscription.text });
           }
           if (content?.interrupted) {
+            field?.interrupt();
             if (pending && !pending.ready) {
               pending = undefined;
               send("proposal", { proposal: null });
             }
             send("interrupted");
           }
-          if (content?.outputTranscription?.text) {
+          if (!suppressAudio && content?.outputTranscription?.text) {
             send("transcript", { role: "agent", text: content.outputTranscription.text });
           }
           for (const part of content?.modelTurn?.parts ?? []) {
-            if (part.inlineData?.data && (!part.inlineData.mimeType || part.inlineData.mimeType.startsWith("audio/"))) {
+            if (!suppressAudio && part.inlineData?.data && (!part.inlineData.mimeType || part.inlineData.mimeType.startsWith("audio/"))) {
               if (latestInputAt && !measured) {
                 send("latency", { milliseconds: Math.round(performance.now() - latestInputAt) });
                 measured = true;
@@ -318,6 +388,7 @@ sockets.on("connection", async (ws, context) => {
           }
           if (content?.turnComplete) {
             latestUserText = "";
+            suppressAudio = false;
             if (pending && !pending.ready && !content.interrupted) {
               pending.ready = true;
               send("proposal", { proposal: pending });
@@ -325,6 +396,7 @@ sockets.on("connection", async (ws, context) => {
             send("turnComplete");
           }
           for (const id of message.toolCallCancellation?.ids ?? []) {
+            if (field) cancelledCalls.add(id);
             for (const call of requests.values()) {
               if (call.callId === id) call.finish({ error: "The conversation interrupted this action." });
             }
@@ -334,12 +406,13 @@ sockets.on("connection", async (ws, context) => {
             void (async () => {
               const functionResponses = [];
               for (const call of calls) {
+                if (cancelledCalls.delete(call.id)) continue;
                 let response;
                 try { response = await runTool(call); }
                 catch { response = { error: "The evidence action could not be completed." }; }
-                functionResponses.push({ id: call.id, name: call.name, response });
+                if (!cancelledCalls.delete(call.id)) functionResponses.push({ id: call.id, name: call.name, response });
               }
-              if (ws.readyState === WebSocket.OPEN) session?.sendToolResponse({ functionResponses });
+              if (ws.readyState === WebSocket.OPEN && functionResponses.length) session?.sendToolResponse({ functionResponses });
             })().catch(() => send("error", { message: "The tool response could not be delivered." }));
           }
         },

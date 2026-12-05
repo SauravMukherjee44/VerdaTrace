@@ -1,5 +1,6 @@
 import { SignJWT } from "jose";
 import { NextResponse } from "next/server";
+import { readWorkflowIdentity } from "@/lib/workflow-auth";
 import { checkVoiceRateLimit, rateLimitHeaders } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
@@ -28,7 +29,9 @@ export async function POST(request: Request) {
       { status: 429, headers: { ...headers, "retry-after": String(limit.retryAfterSeconds) } },
     );
   }
-  const ticket = await new SignJWT({ origin, product })
+  const field = product === "earth" && process.env.VERDATRACE_FIELD_INSPECTION === "true";
+  const officer = field ? await readWorkflowIdentity(request, false) : null;
+  const ticket = await new SignJWT({ origin, product, field, officer: officer?.sub ?? null, officerExpires: officer?.exp ?? null })
     .setProtectedHeader({ alg: "HS256" })
     .setAudience("verdatrace-voice")
     .setJti(crypto.randomUUID())

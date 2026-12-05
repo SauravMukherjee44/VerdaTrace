@@ -5,6 +5,8 @@ import * as maplibre from "maplibre-gl";
 import { ClipboardPenLine, ExternalLink, Layers3, MapPin, RefreshCw } from "lucide-react";
 import { DYNAMIC_WORLD_ATTRIBUTION } from "@/lib/spatial";
 import { buildEarthInspectionDraft, EARTH_DRAFT_STORAGE, EARTH_METHOD, earthParcel, earthResultSchema, type EarthResult } from "@/lib/earth-intelligence";
+import type { fieldSatelliteSchema } from "@/lib/field-inspection";
+import type { z } from "zod";
 import { VoiceReview, type WorkspaceVoiceAction } from "../VoiceReview";
 import { ParcelWatchlist } from "./ParcelWatchlist";
 
@@ -106,8 +108,10 @@ function EarthMap({ result, view }: { result: EarthResult | null; view: View }) 
 const day = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "UTC" });
 const checkTime = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 
-export function EarthIntelligence({ voiceGateway, voiceRequiresTicket }: { voiceGateway?: string; voiceRequiresTicket: boolean }) {
+export function EarthIntelligence({ voiceGateway, voiceRequiresTicket, fieldInspection }: { voiceGateway?: string; voiceRequiresTicket: boolean; fieldInspection: boolean }) {
   const [result, setResult] = useState<EarthResult | null>(null);
+  const [published, setPublished] = useState<z.infer<typeof fieldSatelliteSchema> | null>(null);
+  const hasRefreshed = useRef(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [view, setView] = useState<View>("latest");
@@ -117,6 +121,28 @@ export function EarthIntelligence({ voiceGateway, voiceRequiresTicket }: { voice
   const focusMap = () => mapPanel.current?.scrollIntoView({
     block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
   });
+
+  useEffect(() => {
+    if (!fieldInspection) return;
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const response = await fetch("/api/field-inspection", { signal: controller.signal });
+        if (!response.ok) return;
+        const evidence = await response.json();
+        if (controller.signal.aborted || hasRefreshed.current) return;
+        setPublished(evidence.satellite);
+        const cached = earthResultSchema.safeParse(evidence.comparison);
+        if (cached.success) {
+          setResult(cached.data);
+          if (cached.data.status === "measured" && Date.parse(cached.data.tileExpiresAt ?? "") > Date.now()) setView("change");
+        }
+      } catch {
+        // The officer can still request a live refresh.
+      }
+    })();
+    return () => controller.abort();
+  }, [fieldInspection]);
 
   async function refresh() {
     if (working.current) return { error: "An Earth Engine refresh is already running." };
@@ -128,9 +154,22 @@ export function EarthIntelligence({ voiceGateway, voiceRequiresTicket }: { voice
       const body = await response.json();
       if (!response.ok) throw new Error(body.error ?? "The refresh could not complete.");
       const next = earthResultSchema.parse(body);
+      hasRefreshed.current = true;
+      if (next.latest) setPublished(next);
+      const previousDate = result?.latest?.date ?? published?.latest?.date;
+      if (fieldInspection && !next.latest && previousDate) {
+        const message = "Earth Engine found no new usable scene. The last usable image is dated " + previousDate.slice(0, 10) + ".";
+        setNotice(message);
+        return { message, checkedAt: next.checkedAt, lastUsableDate: previousDate };
+      }
       setResult(next);
       setDraft(null);
       setView(next.status === "measured" ? "change" : "latest");
+      if (fieldInspection && next.latest && previousDate && next.latest.date <= previousDate) {
+        const message = "No newer usable image. The latest usable acquisition is " + next.latest.date.slice(0, 10) + ".";
+        setNotice(message);
+        return { ...summarize(next), message };
+      }
       return { message: next.status === "measured" ? "Earth Engine refresh completed. The change map is open." : "Earth Engine checked the parcel. Coverage is insufficient for a measured change.", ...summarize(next) };
     } catch (error) {
       const message = error instanceof Error ? error.message : "The refresh could not complete.";
@@ -187,9 +226,13 @@ export function EarthIntelligence({ voiceGateway, voiceRequiresTicket }: { voice
         </div>
       </header>
 
-      <VoiceReview gateway={voiceGateway} product="earth" onWorkspaceAction={act} requiresTicket={voiceRequiresTicket} />
+      <VoiceReview gateway={voiceGateway} product="earth" onWorkspaceAction={act} requiresTicket={voiceRequiresTicket} fieldInspection={fieldInspection} />
+      {fieldInspection && published?.latest && !result && <p className="voice-review-notice" role="status">
+        Latest published comparison uses imagery from {day.format(new Date(published.latest.date))} with {published.pairedCoverage.toFixed(1)}% joint usable coverage.
+        Refresh Earth Engine to open its map layers.
+      </p>}
       <div className="earth-grid">
-        <section className="earth-scene" ref={mapPanel} aria-labelledby="earth-map-title">
+        <section className="earth-scene" id="earth-map-panel" ref={mapPanel} aria-labelledby="earth-map-title">
           <div className="earth-panel-heading">
             <div><span><Layers3 size={15} /> Satellite evidence</span><h2 id="earth-map-title">{earthParcel.name}</h2><p>{earthParcel.location}</p></div>
             <div className="earth-segment" aria-label="Map layers">

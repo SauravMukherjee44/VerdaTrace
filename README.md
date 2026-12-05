@@ -110,3 +110,11 @@ The repository includes a clearly marked, synthetic GeoJSON boundary for the Scr
 Copyright © 2026 VerdaTrace. All rights reserved.
 
 This repository is public for product evaluation, research transparency, and portfolio review. It does not grant permission to copy, modify, redistribute, sublicense, or commercially use the source or brand assets. See [LICENSE.md](LICENSE.md) for details. Third-party libraries, services, imagery, and data remain governed by their own licenses and terms.
+
+### Live field inspection pilot
+
+Earth Intelligence can run a voice-led inspection for Karnapur Protected Forest in Odisha. Enable `VERDATRACE_FIELD_INSPECTION=true` after deploying the voice gateway and applying the field-inspection database migration. Configure existing Google OAuth for officers and place separate reviewer accounts in `VERDATRACE_FIELD_REVIEWERS`. Enable Cloud Text-to-Speech in the gateway project for exact spoken read-back, and verify that the asynchronous workflow runner is enabled. The field route uses the site's existing voice-ticket secret. Anonymous visitors can ask evidence questions and try drafting, while only Google-authenticated officers can submit.
+
+Start the microphone, ask what the latest usable image shows, and dictate an example field note. Correct the location, then ask for a read-back. Send the report by speaking the short confirmation and two digits or using the confirmation button after playback. The report link shows the exact saved note, dated satellite evidence and review status. A designated reviewer signs in separately to record a decision. The workflow performs no external delivery.
+
+The optional [ADK reviewer](cloud/field-reviewer/README.md) uses the same published evidence and links to the report review surface. Run the gateway confirmation tests with `node --test cloud/voice-review/field-inspection.test.mjs`.

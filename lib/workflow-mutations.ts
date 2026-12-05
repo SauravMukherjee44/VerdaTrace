@@ -22,6 +22,9 @@ export async function decideWorkflow(request: Request, runId: string, decision: 
     const input = workflowApprovalRequestSchema.parse({ ...(await request.json()), decision });
     const run = await getWorkflowRun(runId, identity.sub);
     if (!run) return NextResponse.json({ error: "Workflow not found." }, { status: 404 });
+    if (run.templateId === "karnapur-field-inspection") {
+      return NextResponse.json({ error: "Open this run in the field inspection review workspace." }, { status: 409 });
+    }
     if (run.status !== "needs_review" || run.currentStepId !== input.stepId) {
       return NextResponse.json({ error: "This workflow is not awaiting that decision." }, { status: 409 });
     }
@@ -122,6 +125,9 @@ export async function controlWorkflow(request: Request, runId: string, action: "
     if (previous) return NextResponse.json(previous);
     const run = await getWorkflowRun(runId, identity.sub);
     if (!run) return NextResponse.json({ error: "Workflow not found." }, { status: 404 });
+    if (run.templateId === "karnapur-field-inspection") {
+      return NextResponse.json({ error: "Open this run in the field inspection review workspace." }, { status: 409 });
+    }
     const now = new Date().toISOString();
     if (action === "cancel") {
       if (["completed", "failed", "cancelled"].includes(run.status)) {

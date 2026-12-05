@@ -6,6 +6,7 @@ export type VerdaTraceWorkflowEvent = CustomAsyncWorkloadEvent & {
     runId: string;
     ownerId: string;
     uploadIds?: string[];
+    fieldInspection?: boolean;
   };
 };
 

@@ -179,6 +179,7 @@ export async function createWorkflowSession(
 
 export async function readWorkflowIdentity(
   request: Request,
+  allowSiteIdentity = true,
 ): Promise<WorkflowIdentity | null> {
   const token = cookieValue(request, WORKFLOW_SESSION_COOKIE);
   if (token) {
@@ -196,6 +197,7 @@ export async function readWorkflowIdentity(
     }
   }
 
+  if (!allowSiteIdentity) return null;
   const siteUserId = request.headers.get("oai-authenticated-user-id");
   const siteEmail = request.headers.get("oai-authenticated-user-email");
   if (siteUserId && siteEmail) {

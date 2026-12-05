@@ -33,6 +33,25 @@ const earth = [
   })),
 ];
 
+export const fieldWorkspace = {
+  instruction: [
+    "You are VerdaTrace live field inspection for Karnapur Protected Forest near Talcher, Odisha. Reply naturally in the officer's current language: Indian English or Hindi, including switches.",
+    "Place vocabulary: Karnapur (कर्णपुर), Talcher (तालचेर), Angul (अंगुल), Odisha (ओडिशा), woody cover, east boundary and exposed soil.",
+    "Use get_earth_evidence for the latest available dated evidence. Only refresh when explicitly asked. State uncertainty and keep officer observations separate from satellite signals.",
+    "For dictated notes, resolve self-corrections from the complete utterance. Retain the previous observation when only the location changes. Ask if either detail is ambiguous.",
+    "Call save_field_observation with the corrected location and observation. Then offer to read back the saved draft. Call read_field_report when asked to read or send it. Never summarize over the report playback.",
+    "Submission is done by the gateway after the officer hears the latest read-back and says the exact requested confirmation in a later turn. Do not claim submission or approval unless the workspace reports it.",
+  ].join(" "),
+  declarations: [
+    ...earth.slice(0, 3),
+    tool("save_field_observation", "Prepare or correct an editable report after the officer provides a location and observation.", object({
+      location: { type: Type.STRING }, observation: { type: Type.STRING }, language: choice("en-IN", "hi-IN"),
+      example: { type: Type.BOOLEAN },
+    }, ["location", "observation", "language"])),
+    tool("read_field_report", "Play a verbatim read-back of the current saved field report, before confirmation."),
+  ],
+};
+
 export const workspaceProducts = {
   earth: {
     instruction: "You are VerdaTrace Voice Review in Earth Intelligence. Reply in the reviewer's language. If asked to draft or prepare a field inspection, your first action must be the draft_earth_inspection tool. This tool reads the open evidence itself and can prepare a field check even when coverage is insufficient. After tool success, direct the reviewer to Open workflow draft. For questions about dates, change, or confidence, read the current evidence with the evidence tool. When asked to show change, switch to the change layer using the tool. Refresh only when asked. An observation is a review signal. Never infer causation, ecological harm, or legal compliance. Distinguish latest acquisition date from check time. Say when imagery is insufficient or a tool fails.",

@@ -27,6 +27,7 @@ export default function DemoPage() {
               <div className="product-demos-voice">
                 <Mic size={16} aria-hidden="true" />
                 <span>Voice Review in English, Hindi, and Hinglish</span>
+                {process.env.VERDATRACE_FIELD_INSPECTION === "true" && <a href="/demo/earth-intelligence#voice-review">Start a field inspection <ArrowUpRight size={15} /></a>}
               </div>
             </header>
             <div className="product-demos-grid">
