@@ -4,7 +4,7 @@ import {
   type AsyncWorkloadConfig,
   type AsyncWorkloadEvent,
 } from "@netlify/async-workloads";
-import { claimFieldWorker } from "../../lib/field-inspection-store";
+import { prepareFieldReview } from "../../lib/field-inspection-store";
 import { executeWorkflowRun } from "../../lib/workflow-engine";
 import type { VerdaTraceWorkflowEvent } from "../../lib/workflow-dispatch";
 
@@ -12,7 +12,10 @@ export default asyncWorkloadFn<VerdaTraceWorkflowEvent>(async (event: AsyncWorkl
   const { runId, ownerId } = event.eventData;
   if (!runId || !ownerId) throw new ErrorDoNotRetry("Workflow event is missing its owned run reference.");
   try {
-    if (event.eventData.fieldInspection && !await claimFieldWorker(runId, ownerId, event.eventId)) return;
+    if (event.eventData.fieldInspection) {
+      await prepareFieldReview(runId, ownerId);
+      return;
+    }
     await executeWorkflowRun(runId, ownerId, event.step.run);
   } catch (error) {
     const code = error instanceof Error ? error.message : "";

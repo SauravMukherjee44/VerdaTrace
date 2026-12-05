@@ -15,7 +15,6 @@ import {
   scheduleWorkflowUploadDeletion,
   type WorkflowUploadRecord,
 } from "@/lib/workflow-store";
-import { lookupFieldRun } from "@/lib/field-inspection-store";
 import type { WorkflowRun, WorkflowStepRun } from "@/lib/workflow";
 
 type ActionResult = {
@@ -141,14 +140,6 @@ const actions: Partial<Record<WorkflowStepRun["kind"], (context: ActionContext) 
   },
   inspection_plan: async () => ({ itemCount: 0, summary: "No inspection task was auto-committed. Proposed actions require a supported evidence signal and human workspace approval." }),
   report_generation: async (context) => {
-    if (context.run.templateId === "karnapur-field-inspection") {
-      const record = await lookupFieldRun(context.run.id);
-      if (!record) throw new Error("FIELD_REPORT_UNAVAILABLE");
-      return { itemCount: 1, summary: "Confirmed observation and source evidence attached for human review.",
-        outputRef: await writeJsonArtifact(context, "Karnapur field report.json", {
-          ...record.row.draft, version: record.row.version, runId: context.run.id,
-        }, "report") };
-    }
     const packageValue = {
       generatedAt: new Date().toISOString(), projectId: context.run.projectId,
       projectName: context.run.projectName, workspaceVersion: context.run.workspaceVersion,
@@ -189,10 +180,6 @@ function eventFor(run: WorkflowRun, step: WorkflowStepRun, status: WorkflowStepR
 export async function executeWorkflowRun(runId: string, ownerId: string, durableStep: <T>(id: string, callback: () => Promise<T>) => Promise<T>) {
   const initialRun = await getWorkflowRun(runId, ownerId);
   if (!initialRun || initialRun.source !== "user_run" || initialRun.status === "cancelled") return;
-  if (initialRun.templateId === "karnapur-field-inspection" && (
-    initialRun.status === "needs_review" || initialRun.status === "completed" ||
-    initialRun.steps.some((step) => step.id === "field-review" && step.status === "failed")
-  )) return;
   let run: WorkflowRun = initialRun;
   const uploads = (await Promise.all(run.uploadIds.map((id) => getWorkflowUpload(id, ownerId)))).filter((item): item is WorkflowUploadRecord => Boolean(item));
   if (!run.startedAt) run.startedAt = new Date().toISOString();

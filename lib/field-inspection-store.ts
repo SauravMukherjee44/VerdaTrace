@@ -127,12 +127,45 @@ export async function decideFieldRun(record: NonNullable<Awaited<ReturnType<type
   return Boolean(changed);
 }
 
-export async function claimFieldWorker(runId: string, owner: string, eventId: string) {
+export async function prepareFieldReview(runId: string, owner: string) {
+  const record = await lookupFieldRun(runId);
+  if (!record || record.run.ownerId !== owner) return;
+  const { run } = record;
+  if (run.status !== "queued" && run.status !== "running") return;
+
+  const now = Date.now();
+  const timestamp = new Date(now).toISOString();
+  const report = run.steps.find((step) => step.id === "field-report");
+  const review = run.steps.find((step) => step.id === "field-review");
+  if (!report || !review) throw new Error("FIELD_STEPS_UNAVAILABLE");
+  report.status = "completed";
+  report.startedAt ??= timestamp;
+  report.finishedAt = timestamp;
+  report.itemCount = 1;
+  report.outputSummary = "Confirmed field observation and source evidence attached.";
+  report.outputRef = "/demo/earth-intelligence/review?run=" + run.id;
+  review.status = "needs_review";
+  review.startedAt = timestamp;
+  review.outputSummary = "A separate reviewer must approve or reject this inspection.";
+  run.startedAt ??= timestamp;
+  run.currentStepId = review.id;
+  run.status = "needs_review";
   const db = await database();
-  const [row] = await db.sql<{ run_id: string }>`
-    UPDATE field_inspections SET worker_event_id = ${eventId}
-    WHERE run_id = ${runId} AND owner_id = ${owner} AND (worker_event_id IS NULL OR worker_event_id = ${eventId})
-    RETURNING run_id
+  await db.sql`
+    WITH advanced AS (
+      UPDATE workflow_runs SET status = 'needs_review', run_json = ${JSON.stringify(run)}, updated_at = ${now}
+      WHERE id = ${run.id} AND owner_id = ${owner} AND status IN ('queued', 'running') RETURNING id
+    )
+    UPDATE field_inspections SET dispatched_at = COALESCE(dispatched_at, ${now})
+    WHERE run_id IN (SELECT id FROM advanced)
   `;
-  return Boolean(row);
+}
+
+export async function stalledFieldRuns() {
+  const db = await database();
+  return db.sql<{ run_id: string; owner_id: string }>`
+    SELECT f.run_id, f.owner_id FROM field_inspections f JOIN workflow_runs w ON f.run_id = w.id
+    WHERE w.status IN ('queued', 'running') AND w.updated_at < ${Date.now() - 45_000}
+    ORDER BY w.updated_at LIMIT 3
+  `;
 }
