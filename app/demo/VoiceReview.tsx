@@ -1,6 +1,7 @@
 "use client";
 
-import { AudioLines, Check, ChevronDown, ExternalLink, FileSearch, GitBranch, MapPinned, Mic, MicOff, Send, Square } from "lucide-react";
+import { Check, ChevronDown, ExternalLink, FileSearch, GitBranch, MapPinned, Mic, MicOff, Send, Square } from "lucide-react";
+import { VoiceWaveform, type VoiceSignal } from "../VoiceWaveform";
 import { FieldInspectionDraft, type FieldDraftState } from "./earth-intelligence/FieldInspectionDraft";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
@@ -465,7 +466,7 @@ export function VoiceReview({
     if (current) stopConnection(current);
   }, []);
 
-  let signal = "idle";
+  let signal: VoiceSignal = "idle";
   let status = gateway ? "Mic off" : "Voice unavailable";
   if (state === "connecting") {
     signal = "connecting";
@@ -482,13 +483,10 @@ export function VoiceReview({
     <section className="voice-review" id="voice-review" data-product={product} data-field={fieldInspection} aria-label={fieldInspection ? "Live field inspection" : "Voice Review"}>
       <div className="voice-review-bar">
         <div className="voice-review-identity">
-          <span className="voice-review-icon"><AudioLines size={22} aria-hidden="true" /></span>
-          <div><h2>{fieldInspection ? "Live field inspection" : "Voice Review"}</h2><p>{fieldInspection ? "Speak in English or हिन्दी. Switch languages as you go." : settings.description}</p></div>
+          <span className="voice-review-orb" data-signal={signal}><VoiceWaveform signal={signal} meterRef={meter} /></span>
+          <div><h2>{fieldInspection ? "Live field inspection" : "Voice Review"}</h2><p>{fieldInspection ? <>Speak in English or <span lang="hi">हिन्दी</span>. Switch languages as you go.</> : settings.description}</p></div>
         </div>
         <div className="voice-review-signal" data-signal={signal}>
-          <span className="voice-review-wave" ref={meter} aria-hidden="true">
-            <i /><i /><i /><i /><i /><i /><i /><i /><i />
-          </span>
           <span role="status">{status}</span>
         </div>
         <div className="voice-review-controls">
@@ -528,8 +526,8 @@ export function VoiceReview({
           <div className="voice-review-questions">
             {(fieldInspection ? fieldPrompts : settings.prompts.map((question) => ({ label: question, question }))).map(({ label, question }) => <button type="button" key={question} disabled={!gateway || state === "connecting"} onClick={() => sendText(question)}>{label}</button>)}
           </div>
-          <form onSubmit={submit}>
-            <input aria-label={fieldInspection ? "Type a question or observation" : "Type a question"} placeholder={fieldInspection ? "Type a question or observation" : "Type a question"} value={message} onChange={(event) => setMessage(event.target.value)} maxLength={600} disabled={!gateway} />
+          <form className="voice-review-composer" onSubmit={submit}>
+            <input aria-label={fieldInspection ? "Type a question or observation" : "Type a question"} placeholder={fieldInspection ? "Type a question or note" : "Type a question"} value={message} onChange={(event) => setMessage(event.target.value)} maxLength={600} disabled={!gateway} />
             <button type="submit" disabled={!gateway || state === "connecting" || !message.trim()} aria-label="Send question"><Send size={17} /></button>
           </form>
         </section>

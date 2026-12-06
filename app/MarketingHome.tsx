@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { CinematicHeroVideo } from "./CinematicHeroVideo";
+import { FieldInspectionFeature } from "./FieldInspectionFeature";
 import { ProductDeck } from "./ProductDeck";
 import { SiteFooter, SiteHeader } from "./SiteHeader";
 
@@ -66,6 +67,7 @@ const moat = [
 ] as const;
 
 export function MarketingHome() {
+  const fieldInspection = process.env.VERDATRACE_FIELD_INSPECTION === "true";
   return (
     <main className="enterprise-page marketing-home">
       <SiteHeader tone="cinematic" />
@@ -98,8 +100,8 @@ export function MarketingHome() {
             <Link className="cc-cta-primary" href="/demo">
               Explore the live case <ArrowRight size={17} />
             </Link>
-            <Link className="cc-cta-secondary" href="/research">
-              Read the research <ArrowUpRight size={16} />
+            <Link className="cc-cta-secondary" href={fieldInspection ? "#field-spotlight-moss" : "/research"}>
+              {fieldInspection ? "See the voice workflow" : "Read the research"} <ArrowUpRight size={16} />
             </Link>
           </div>
           <div className="cc-hero-assurance">
@@ -184,6 +186,8 @@ export function MarketingHome() {
           </article>
         </div>
       </section>
+
+      {fieldInspection && <FieldInspectionFeature variant="moss" />}
 
       <ProductDeck />
 

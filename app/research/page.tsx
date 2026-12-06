@@ -17,6 +17,7 @@ import {
   Sigma,
 } from "lucide-react";
 import Link from "next/link";
+import { FieldInspectionFeature } from "../FieldInspectionFeature";
 import { SiteFooter, SiteHeader } from "../SiteHeader";
 import {
   AMENDMENT_URL,
@@ -464,6 +465,8 @@ export default function ResearchPage() {
               </p>
             </article>
           </div>
+
+          {process.env.VERDATRACE_FIELD_INSPECTION === "true" && <FieldInspectionFeature variant="forest" />}
 
           <div className="cc-spatial-method-grid">
             <article>

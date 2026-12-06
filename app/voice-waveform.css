@@ -1,0 +1,37 @@
+.voice-waveform {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 42px;
+  height: 24px;
+  gap: 2px;
+  color: inherit;
+}
+.voice-waveform i {
+  display: block;
+  width: 2px;
+  height: 19px;
+  border-radius: 10px;
+  background: currentColor;
+  transform: scaleY(.25);
+  transition: transform 85ms ease-out;
+}
+.voice-waveform i:is(:nth-child(1), :nth-child(9)) { height: 7px; }
+.voice-waveform i:is(:nth-child(2), :nth-child(8)) { height: 12px; }
+.voice-waveform i:is(:nth-child(3), :nth-child(7)) { height: 18px; }
+.voice-waveform i:is(:nth-child(4), :nth-child(6)) { height: 15px; }
+.voice-waveform i:nth-child(5) { height: 24px; }
+.voice-waveform[data-signal="preview"] i { transform: scaleY(.8); }
+.voice-waveform[data-signal="listening"] i { transform: scaleY(calc(.3 + var(--voice-level, 0) * .7)); }
+.voice-waveform[data-signal="connecting"] i,
+.voice-waveform[data-signal="speaking"] i {
+  animation: voice-waveform-pulse 760ms cubic-bezier(.45,0,.55,1) infinite alternate;
+}
+.voice-waveform i:nth-child(2n) { animation-delay: -220ms; }
+.voice-waveform i:nth-child(3n) { animation-delay: -430ms; }
+@keyframes voice-waveform-pulse { from { transform: scaleY(.28); } to { transform: scaleY(.92); } }
+@media (prefers-reduced-motion: reduce) {
+  .voice-waveform i { animation: none !important; transition: none; }
+  .voice-waveform:is([data-signal="listening"], [data-signal="speaking"]) i { transform: scaleY(.7); }
+}

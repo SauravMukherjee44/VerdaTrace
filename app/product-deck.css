@@ -49,7 +49,15 @@
 .cc-deck-card[data-product="spatial"] { --deck-base: #173850; --deck-accent: #bcebff; --deck-muted: #d1e4ef; }
 .cc-deck-card[data-product="earth"] { --deck-base: #113d43; --deck-accent: #a4f3ec; --deck-muted: #d4e9e8; }
 .cc-deck-card[data-product="workflow"] { --deck-base: #2a2a42; --deck-accent: #f1d8a1; --deck-muted: #e0ddee; }
-.cc-deck-card[data-product="alpha"] { --deck-base: #293948; --deck-accent: #d5d8fa; --deck-muted: #dce5ee; }
+.cc-deck-card[data-product="alpha"] {
+  --deck-base: #252a32;
+  --deck-accent: #f2d7a6;
+  --deck-muted: #e4e0dc;
+  background:
+    linear-gradient(100deg, #1d252def 15%, #20252eb8 55%, #14192155),
+    url("/media/atmosphere/savanna-hills.webp") center 63% / cover no-repeat,
+    var(--deck-base);
+}
 .cc-deck-copy, .cc-deck-window { min-width: 0; }
 .cc-deck-use-case { color: var(--deck-accent); font: 700 .8rem/1.3 var(--font-geist-mono), monospace; text-transform: uppercase; letter-spacing: .08em; }
 .cc-deck-copy h3 { margin: 10px 0 0; color: #f7f9f6; font-size: clamp(2rem, 4.7vw, 5.1rem); font-weight: 620; line-height: 1; letter-spacing: -.062em; overflow-wrap: anywhere; }

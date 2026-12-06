@@ -5,6 +5,7 @@ import { SiteFooter, SiteHeader } from "../SiteHeader";
 import { DemoSectionLinks } from "./DemoSectionLinks";
 import { DemoWalkthrough } from "./DemoWalkthrough";
 import { demoProducts } from "../product-catalog";
+import { FieldInspectionFeature } from "../FieldInspectionFeature";
 import "./demo-products.css";
 
 export const metadata: Metadata = {
@@ -13,12 +14,14 @@ export const metadata: Metadata = {
 };
 
 export default function DemoPage() {
+  const fieldInspection = process.env.VERDATRACE_FIELD_INSPECTION === "true";
   return (
     <>
       <SiteHeader demoContext currentPage="demo" />
       <main className="demo-landing">
         <DemoSectionLinks />
-        <DemoWalkthrough fieldInspection={process.env.VERDATRACE_FIELD_INSPECTION === "true"} />
+        <DemoWalkthrough fieldInspection={fieldInspection} />
+        {fieldInspection && <FieldInspectionFeature variant="voice" />}
         <section className="product-demos" aria-labelledby="interactive-demos">
           <div className="product-demos-inner">
             <header className="product-demos-heading" id="interactive-demos">
