@@ -370,7 +370,7 @@
   position: relative;
   width: min(100%, 1560px, max(650px, calc(178svh - 310px)));
   isolation: isolate;
-  aspect-ratio: 2304 / 1220;
+  aspect-ratio: 1600 / 848;
   border: 1px solid #a0b7aa6b;
   border-radius: clamp(10px, 1.5vw, 20px);
   background: #071611;
@@ -424,6 +424,12 @@
 .demo-walkthrough-play-icon svg { width: 48%; translate: 1px; }
 .demo-walkthrough-play-card strong { font-size: clamp(.98rem, 2.2vw, 1.6rem); }
 .demo-walkthrough-play-card > span:last-child { color: #c5e0d1; font-size: clamp(.69rem, 1.25vw, .88rem); }
+.demo-walkthrough-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
 .demo-walkthrough-jump {
   display: inline-flex;
   align-items: center;
@@ -432,9 +438,11 @@
   padding: 0 16px;
   border: 1px solid #93bda56b;
   border-radius: 999px;
+  background: transparent;
   color: #dcefe3;
   font-size: .9rem;
   font-weight: 650;
+  cursor: pointer;
 }
 .demo-walkthrough-jump:hover { background: #234d3d; }
 .demo-walkthrough :is(button, a, video):focus-visible { outline: 3px solid #b8e2c5; outline-offset: 4px; }

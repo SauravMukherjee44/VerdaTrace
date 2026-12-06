@@ -1,16 +1,19 @@
 "use client";
 
-import { ArrowDown, ArrowUpRight, Play } from "lucide-react";
+import { ArrowDown, ArrowUpRight, Maximize, Play } from "lucide-react";
 import { useRef, useState } from "react";
 import { VoiceWaveform } from "../VoiceWaveform";
 
-const videoUrl = "/media/demo/verdatrace-product-demo.mp4?v=voice-first";
+const videoUrl = "/media/demo/verdatrace-product-demo.mp4?v=voice-first-web";
 const posterUrl = "/media/demo/verdatrace-demo-poster.webp?v=voice-first";
 
+type FullscreenVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
+
 export function DemoWalkthrough({ fieldInspection = false }: { fieldInspection?: boolean }) {
-  const videoRef = useRef<HTMLVideoElement>(null);
+  const videoRef = useRef<FullscreenVideo>(null);
   const [started, setStarted] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [fullscreenFailed, setFullscreenFailed] = useState(false);
 
   function play() {
     const video = videoRef.current;
@@ -20,6 +23,19 @@ export function DemoWalkthrough({ fieldInspection = false }: { fieldInspection?:
       if (video.error) setFailed(true);
     });
     requestAnimationFrame(() => video.focus({ preventScroll: true }));
+  }
+
+  async function fullscreen() {
+    const video = videoRef.current;
+    if (!video) return;
+    setFullscreenFailed(false);
+    try {
+      if (document.fullscreenEnabled) await video.requestFullscreen();
+      else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();
+      else setFullscreenFailed(true);
+    } catch {
+      setFullscreenFailed(true);
+    }
   }
 
   return (
@@ -37,12 +53,12 @@ export function DemoWalkthrough({ fieldInspection = false }: { fieldInspection?:
           aria-hidden={!started}
           controls={started}
           playsInline
-          preload="none"
+          preload="metadata"
           poster={posterUrl}
           src={videoUrl}
           tabIndex={started ? 0 : -1}
-          width={2304}
-          height={1220}
+          width={1600}
+          height={848}
           onError={() => setFailed(true)}
         />
         {!started && (
@@ -61,9 +77,13 @@ export function DemoWalkthrough({ fieldInspection = false }: { fieldInspection?:
         </p>
       )}
       <noscript><p className="demo-walkthrough-fallback"><a href={videoUrl}>Open the walkthrough video</a></p></noscript>
-      <a className="demo-walkthrough-jump" href="#interactive-demos">
-        Try the interactive demos <ArrowDown size={17} aria-hidden="true" />
-      </a>
+      {fullscreenFailed && <p className="demo-walkthrough-fallback" role="status">Fullscreen is unavailable in this window.</p>}
+      <div className="demo-walkthrough-actions">
+        {started && <button className="demo-walkthrough-jump" type="button" onClick={fullscreen}><Maximize size={16} aria-hidden="true" /> Fullscreen</button>}
+        <a className="demo-walkthrough-jump" href="#interactive-demos">
+          Try the interactive demos <ArrowDown size={17} aria-hidden="true" />
+        </a>
+      </div>
     </section>
   );
 }
