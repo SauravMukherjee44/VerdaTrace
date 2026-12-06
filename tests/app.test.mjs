@@ -88,6 +88,18 @@ test("ships the Karnapur watchlist with an observation identity and a recurring 
   assert.match(migration, /WHERE is_initial/);
 });
 
+test("keeps unpublished AlphaEarth evidence disabled and rejects malformed archive requests", async () => {
+  const route = "/api/earth-intelligence/alphaearth";
+  const [pilot, invalid, unbound, write] = await Promise.all([
+    request(route), request(route + "?snapshot=not-a-snapshot"), request(route + "?image=" + "a".repeat(64)),
+    request(route, { method: "POST" }),
+  ]);
+  assert.equal(pilot.status, 404);
+  assert.equal(invalid.status, 400);
+  assert.equal(unbound.status, 400);
+  assert.equal(write.status, 405);
+});
+
 test("renders Voice Review and the public case on the Case Intelligence route", async () => {
   const response = await request("/demo/case-intelligence", {
     headers: { accept: "text/html" },

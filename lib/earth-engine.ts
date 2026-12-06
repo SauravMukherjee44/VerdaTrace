@@ -198,19 +198,23 @@ export function isEarthEngineConfigured() {
   );
 }
 
-export async function ensureEarthEngine() {
+export async function ensureEarthEngine(accessToken?: string) {
   if (initialization) return initialization;
   const env = earthEngineRuntimeEnv();
   const projectId = env.EARTH_ENGINE_PROJECT_ID;
   const clientEmail = env.EARTH_ENGINE_SERVICE_ACCOUNT_EMAIL;
   const privateKey = env.EARTH_ENGINE_PRIVATE_KEY;
-  if (!projectId || !clientEmail || !privateKey) {
+  if (!projectId || (!accessToken && (!clientEmail || !privateKey))) {
     throw new Error(
       "Live spatial computation is not configured in this environment.",
     );
   }
   initialization = (async () => {
-    await authenticateEarthEngine(clientEmail, privateKey);
+    if (accessToken) {
+      earthEngine.data.setAuthToken("", "Bearer", accessToken, 3_500, earthEngineScopes, undefined, false, true);
+    } else {
+      await authenticateEarthEngine(clientEmail!, privateKey!);
+    }
     return new Promise((resolve, reject) => {
       earthEngine.initialize(
         null,
@@ -262,7 +266,7 @@ export async function earthEngineAuthorizationHeader() {
   return token;
 }
 
-function evaluate<T>(object: any): Promise<T> {
+export function evaluateEarthEngine<T>(object: any, workloadTag = "verdatrace-spatial-analysis"): Promise<T> {
   const env = earthEngineRuntimeEnv();
   if (!env.EARTH_ENGINE_PROJECT_ID) {
     return Promise.reject(new Error("Earth Engine project is not configured."));
@@ -281,7 +285,7 @@ function evaluate<T>(object: any): Promise<T> {
         },
         body: JSON.stringify({
           expression: earthEngine.Serializer.encodeCloudApi(object),
-          workloadTag: "verdatrace-spatial-analysis",
+          workloadTag,
         }),
       },
     );
@@ -298,6 +302,8 @@ function evaluate<T>(object: any): Promise<T> {
     return payload.result;
   });
 }
+
+const evaluate = evaluateEarthEngine;
 
 async function getMap(image: any): Promise<EarthEngineMapId> {
   const env = earthEngineRuntimeEnv();

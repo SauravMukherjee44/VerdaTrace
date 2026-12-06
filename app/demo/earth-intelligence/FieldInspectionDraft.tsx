@@ -2,6 +2,7 @@
 
 import { ClipboardCheck, Headphones, Send } from "lucide-react";
 import { useEffect, useState } from "react";
+import { alphaOpenUrl, type AlphaAttachment } from "@/lib/alphaearth";
 
 const signIn = "/api/workflow-auth/google?returnTo=%2Fdemo%2Fearth-intelligence%23voice-review";
 export const fieldReviewPath = "/demo/earth-intelligence/review";
@@ -11,6 +12,7 @@ type Draft = {
   language: "en-IN" | "hi-IN";
   example: boolean;
   satellite?: { latest: { date: string } | null; pairedCoverage: number } | null;
+  alphaComparison?: AlphaAttachment;
 };
 const dateFormat = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "UTC" });
 export type FieldDraftState = {
@@ -90,6 +92,12 @@ export function FieldInspectionDraft({ field, connected, send, reset }: {
       {version === 0 && !changed && <p>Try saying “At the north edge I saw exposed soil. Sorry, I mean the east edge.”</p>}
       {draft.observation && <p className="field-draft-preview"><strong>{draft.location}</strong>{draft.example && <small>Example observation</small>}<span>{draft.observation}</span></p>}
       {version > 0 && <p>{draft.satellite?.latest ? `Attached satellite evidence · ${dateFormat.format(new Date(draft.satellite.latest.date))} · ${draft.satellite.pairedCoverage.toFixed(1)}% joint coverage` : "No usable satellite evidence attached."}</p>}
+      {draft.alphaComparison && <div className="field-draft-preview">
+        <strong>AlphaEarth research comparison · {draft.alphaComparison.year}</strong>
+        <span>{draft.alphaComparison.area ? `Area ${draft.alphaComparison.area.id}` : "Whole parcel"} · {draft.alphaComparison.parcelCoverage.toFixed(1)}% paired coverage</span>
+        <a href={alphaOpenUrl(draft.alphaComparison.snapshotId, draft.alphaComparison.year, draft.alphaComparison.area?.id)}>Open the attached comparison</a>
+        <div className="field-draft-actions"><button type="button" disabled={!connected || changed} onClick={() => send("fieldAttach", { selection: null })}>Remove comparison</button></div>
+      </div>}
       <details className="field-draft-editor">
         <summary>Edit report</summary>
         <label>Location in parcel<input value={draft.location} maxLength={120} onChange={(event) => edit({ location: event.target.value })} placeholder="Example: east boundary" /></label>

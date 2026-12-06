@@ -13,7 +13,11 @@ function harness(t, officer = "test-officer", getEvidence) {
     calls.push(body.action);
     if (body.action === "draft") return Response.json({ draft: saved, version });
     if (body.action === "save") {
-      saved = body.report;
+      saved = { ...saved, ...body.report };
+      return Response.json({ draft: saved, version: ++version });
+    }
+    if (body.action === "attach") {
+      saved = { ...saved, alphaComparison: body.selection ? { ...body.selection, area: { id: body.selection.areaId } } : undefined };
       return Response.json({ draft: saved, version: ++version });
     }
     return Response.json({ runId: "example-run", status: "queued" });
@@ -74,6 +78,30 @@ test("spoken confirmation requires a later completed turn", async (t) => {
   assert.equal(events.filter((event) => event.type === "fieldReadback").length, 1);
   assert.equal(await field.finishVoice(command), true);
   assert.equal(await field.finishVoice(command), undefined);
+  assert.equal(calls.filter((action) => action === "submit").length, 1);
+});
+
+test("AlphaEarth attachments are versioned, read back and discarded on explicit removal", async (t) => {
+  const { field, events, calls } = harness(t);
+  const selection = { snapshotId: "a".repeat(64), year: 2024, areaId: "K-009" };
+  await field.save({ ...report, language: "hi-IN" });
+  await field.read();
+  const previous = events.findLast((event) => event.type === "fieldReadback");
+  field.played(previous.id, previous.version);
+  await field.attach(selection);
+  assert.equal(await field.submit("button", previous.version), false);
+  await field.read();
+  const attached = events.findLast((event) => event.type === "fieldReadback");
+  assert.match(attached.text, /2024 की अल्फ़ाअर्थ शोध तुलना और क्षेत्र K-009/);
+  assert.match(attached.text, /A patch of exposed soil was observed/);
+  field.played(attached.id, attached.version);
+  await field.attach(null);
+  assert.equal(await field.submit("button", attached.version), false);
+  await field.read();
+  const cleared = events.findLast((event) => event.type === "fieldReadback");
+  assert.doesNotMatch(cleared.text, /अल्फ़ाअर्थ/);
+  field.played(cleared.id, cleared.version);
+  assert.deepEqual(await Promise.all([field.submit("button", cleared.version), field.submit("button", cleared.version)]), [true, false]);
   assert.equal(calls.filter((action) => action === "submit").length, 1);
 });
 

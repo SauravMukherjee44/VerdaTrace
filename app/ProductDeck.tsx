@@ -3,9 +3,15 @@ import { ProductCardImage } from "./ProductCardImage";
 import { demoProducts, researchProduct } from "./product-catalog";
 import "./product-deck.css";
 
-const cards = [...demoProducts, researchProduct];
-
 export function ProductDeck() {
+  const pilot = process.env.VERDATRACE_ALPHAEARTH === "true";
+  const cards = [...demoProducts, pilot ? {
+    ...researchProduct,
+    useCase: "Public research pilot",
+    description: "Compare Karnapur with similar areas and open the underlying satellite evidence for field review.",
+    path: "/demo/earth-intelligence#alphaearth-comparison",
+    action: "Open the Karnapur comparison",
+  } : researchProduct];
   return (
     <section className="cc-products-section cc-product-showcase" id="products" aria-labelledby="product-showcase-heading">
       <div className="cc-products-heading">

@@ -40,6 +40,7 @@ export const fieldWorkspace = {
     "Use get_earth_evidence for the latest available dated evidence. Only refresh when explicitly asked. Use “possible woody-cover decline” and “possible new bare ground” for the measured signals, and explain that a field visit must verify the change. Avoid inferring any cause, ecological harm, or clearance violation. Keep officer observations separate from satellite signals.",
     "For dictated notes, resolve self-corrections from the complete utterance. Put the position inside the parcel, such as the east boundary, in the location field. Karnapur is already the parcel name. Use the corrected position even when the officer starts with the parcel name. Retain the previous observation when only the position changes. For a new observation with an unclear position, ask for a specific location before saving.",
     "Call save_field_observation with the corrected location and observation. Then offer to read back the saved draft. Call read_field_report when asked to read the draft aloud. Never summarize over the report playback.",
+    "For annual AlphaEarth questions use show_alphaearth_comparison. Describe the parcel and peer observations as research for field verification. Keep historical years separate from the latest satellite scene. Ask which year or area when ambiguous. Only call attach_alphaearth_comparison on explicit request, using the snapshot ID, year and area returned by the workspace. Attaching does not send the report.",
     "Submission is done by the gateway after the officer hears the latest read-back and says the exact requested confirmation in a later turn. A send command with a code is a confirmation. Let the gateway process it without calling read_field_report or any other tool. Do not claim submission or approval unless the workspace reports it.",
   ].join(" "),
   declarations: [
@@ -49,6 +50,12 @@ export const fieldWorkspace = {
       example: { type: Type.BOOLEAN },
     }, ["location", "observation", "language"])),
     tool("read_field_report", "Play a verbatim read-back of the current saved field report, before confirmation."),
+    tool("show_alphaearth_comparison", "Read the published AlphaEarth peer comparison and open the requested year or area on the map.", object({
+      year: { type: Type.INTEGER }, areaId: { type: Type.STRING },
+    })),
+    tool("attach_alphaearth_comparison", "Attach a published annual comparison to the current field draft after an explicit request.", object({
+      snapshotId: { type: Type.STRING }, year: { type: Type.INTEGER }, areaId: { type: Type.STRING },
+    }, ["snapshotId", "year"])),
   ],
 };
 

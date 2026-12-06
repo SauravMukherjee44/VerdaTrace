@@ -118,3 +118,14 @@ Earth Intelligence can run a voice-led inspection for Karnapur Protected Forest 
 Start the microphone, ask what the latest usable image shows, and dictate an example field note with the map alongside the conversation. Use hold-to-talk in noisy conditions or type an observation if the mic is unavailable. Correct the location, then ask for a read-back. After playback, speak the confirmation and its two digits or use the confirmation button. The report links the saved note and its original dated evidence. A designated reviewer signs in separately to record a decision.
 
 The optional [ADK reviewer](cloud/field-reviewer/README.md) uses the same published evidence and links to the report review surface. Run the gateway confirmation tests with `node --test cloud/voice-review/field-inspection.test.mjs`.
+
+### AlphaEarth Karnapur research pilot
+
+The annual comparison uses the existing official Karnapur boundary and the public 2021–2024 AlphaEarth embeddings. The build writes an immutable snapshot, source thumbnails, and a blinded reference review pack locally. Build from the checkout with its Earth Engine service credentials, or run with a short-lived access token from an authorized Google Cloud account.
+
+```sh
+node scripts/alphaearth.mjs /tmp/verdatrace-alphaearth
+node scripts/alphaearth.mjs --publish /tmp/verdatrace-alphaearth
+```
+
+Inspect `snapshot.json` and the images before publishing. The publish command uses the linked Netlify CLI session and moves the public pointer after it verifies and uploads the imagery and manifest. The site and voice gateway should be deployed before enabling `VERDATRACE_ALPHAEARTH=true` in Netlify. Hold the coordinator key separately from the review HTML and CSV. Label the results as research, and record actual reviewer decisions and sample sizes before making evaluation claims.

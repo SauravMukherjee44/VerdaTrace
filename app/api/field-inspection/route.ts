@@ -6,6 +6,9 @@ import { fieldReportInput } from "@/lib/field-inspection";
 import { decideFieldRun, dispatchFieldRun, findFieldDraft, lookupFieldRun, saveFieldDraft, submitFieldDraft } from "@/lib/field-inspection-store";
 import { readWorkflowIdentity } from "@/lib/workflow-auth";
 import { checkWorkflowRateLimit } from "@/lib/rate-limit";
+import { alphaComparison, alphaSelectionSchema } from "@/lib/alphaearth";
+import { alphaEnabled, readAlphaSnapshot } from "@/lib/alphaearth-store";
+import { earthParcel } from "@/lib/earth-intelligence";
 
 export const runtime = "nodejs";
 const googleKeys = createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"));
@@ -15,6 +18,7 @@ const fail = (error: string, status: number) => reply({ error }, status);
 const requestSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("draft"), id: z.uuid() }),
   z.object({ action: z.literal("save"), id: z.uuid(), version: z.number().int().nonnegative(), report: fieldReportInput }),
+  z.object({ action: z.literal("attach"), id: z.uuid(), version: z.number().int().positive(), selection: alphaSelectionSchema.nullable() }),
   z.object({ action: z.literal("submit"), id: z.uuid(), version: z.number().int().positive() }),
 ]);
 const decisionSchema = z.object({ decision: z.enum(["approve", "reject"]), rationale: z.string().trim().min(3).max(1000) });
@@ -95,7 +99,31 @@ export async function POST(request: Request) {
         return fail("The draft changed. Reconnect to load its latest version.", 409);
       }
       const evidence = previous?.draft ?? await readFieldEvidence();
-      const row = await saveFieldDraft(data.id, owner, data.version, { ...data.report, clearance: evidence.clearance, satellite: evidence.satellite });
+      const row = await saveFieldDraft(data.id, owner, data.version, {
+        ...data.report, clearance: evidence.clearance, satellite: evidence.satellite,
+        alphaComparison: previous?.draft.alphaComparison,
+      });
+      return row ? reply({ draft: row.draft, version: row.version }) : fail("The draft changed. Reconnect to load its latest version.", 409);
+    }
+    if (data.action === "attach") {
+      const previous = await findFieldDraft(data.id, owner);
+      if (!previous || previous.version !== data.version || previous.run_id) {
+        return fail("Open the current editable inspection draft.", 409);
+      }
+      let attachment;
+      if (data.selection) {
+        if (!alphaEnabled()) return fail("The AlphaEarth research pilot is unavailable.", 404);
+        const { snapshotId, year, areaId } = data.selection;
+        const snapshot = await readAlphaSnapshot(snapshotId);
+        if (!snapshot || snapshot.projectId !== earthParcel.projectId || snapshot.boundaryFingerprint !== earthParcel.sourceFileSha256) {
+          return fail("This comparison does not match the inspection parcel.", 404);
+        }
+        attachment = alphaComparison(snapshot, year, areaId);
+        if (!attachment || attachment.parcelDistance === null) return fail("Choose a year and area with usable comparison data.", 422);
+      }
+      const row = await saveFieldDraft(data.id, owner, data.version, {
+        ...previous.draft, alphaComparison: attachment ?? undefined,
+      });
       return row ? reply({ draft: row.draft, version: row.version }) : fail("The draft changed. Reconnect to load its latest version.", 409);
     }
     const row = await findFieldDraft(data.id, owner);

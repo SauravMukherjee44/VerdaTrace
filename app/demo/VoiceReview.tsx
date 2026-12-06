@@ -3,7 +3,8 @@
 import { Check, ChevronDown, ExternalLink, FileSearch, GitBranch, MapPinned, Mic, MicOff, Send, Square } from "lucide-react";
 import { VoiceWaveform, type VoiceSignal } from "../VoiceWaveform";
 import { FieldInspectionDraft, type FieldDraftState } from "./earth-intelligence/FieldInspectionDraft";
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState, type FormEvent } from "react";
+import type { AlphaSelection } from "@/lib/alphaearth";
 
 type Evidence = {
   area: string;
@@ -121,17 +122,22 @@ export function VoiceReview({
   onWorkspaceAction,
   requiresTicket = false,
   fieldInspection = false,
+  attachmentRequest,
+  onAttachmentFeedback,
 }: {
   gateway?: string;
   product?: ReviewProduct;
   onWorkspaceAction?: WorkspaceVoiceAction;
   requiresTicket?: boolean;
   fieldInspection?: boolean;
+  attachmentRequest?: AlphaSelection;
+  onAttachmentFeedback?: (message: string) => void;
 }) {
   const settings = products[product];
   const ContextIcon = settings.contextIcon;
   const panelId = useId();
   const [field, setField] = useState<FieldDraftState>();
+  const [attachmentSocket, setAttachmentSocket] = useState<WebSocket>();
   const [holdMode, setHoldMode] = useState(false);
   const [holding, setHolding] = useState(false);
   const lastSpeech = useRef(0);
@@ -177,6 +183,15 @@ export function VoiceReview({
   const transcript = useRef<HTMLDivElement>(null);
   const meter = useRef<HTMLSpanElement>(null);
 
+  const attachComparison = useEffectEvent((selection: AlphaSelection) => {
+    if (attachmentSocket?.readyState !== WebSocket.OPEN) return onAttachmentFeedback?.("Connect to the field inspection session first.");
+    if (!field?.authenticated) return onAttachmentFeedback?.("Sign in with Google before adding evidence.");
+    if (!field.version || field.runId) return onAttachmentFeedback?.("Save an editable field observation before adding evidence.");
+    attachmentSocket.send(JSON.stringify({ type: "fieldAttach", selection }));
+    onAttachmentFeedback?.("Attachment requested. Check the inspection draft before read-back.");
+  });
+  useEffect(() => { if (attachmentRequest) attachComparison(attachmentRequest); }, [attachmentRequest]);
+
   useEffect(() => {
     if (transcript.current) transcript.current.scrollTop = transcript.current.scrollHeight;
   }, [entries]);
@@ -190,6 +205,7 @@ export function VoiceReview({
     hold(false);
     meter.current?.style.removeProperty("--voice-level");
     setState("idle");
+    setAttachmentSocket(undefined);
     setProposal(null);
   }
 
@@ -327,6 +343,7 @@ export function VoiceReview({
         const event = JSON.parse(data);
         if (event.type === "ready") {
           setState("ready");
+          if (fieldInspection) setAttachmentSocket(socket);
           if (initialMessage) {
             setEntries((prior) => [...prior.slice(-39), { role: "reviewer", text: initialMessage }]);
             socket.send(JSON.stringify({ type: "text", text: initialMessage }));

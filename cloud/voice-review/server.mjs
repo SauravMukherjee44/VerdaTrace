@@ -215,6 +215,7 @@ sockets.on("connection", async (ws, context) => {
     const args = call.args ?? {};
     if (field && call.name === "get_earth_evidence") return getFieldEvidence();
     if (field && call.name === "save_field_observation") return field.save(args);
+    if (field && call.name === "attach_alphaearth_comparison") return field.attach(args);
     if (field && call.name === "read_field_report") {
       suppressAudio = true;
       try {
@@ -299,6 +300,8 @@ sockets.on("connection", async (ws, context) => {
       const input = JSON.parse(raw.toString());
       if (field && input.type === "fieldEdit" && input.report && typeof input.report === "object") {
         void fieldAction(() => field.save(input.report));
+      } else if (field && input.type === "fieldAttach") {
+        void fieldAction(() => field.attach(input.selection));
       } else if (field && input.type === "fieldRead") {
         void fieldAction(() => field.read());
       } else if (field && input.type === "fieldPlayed") {

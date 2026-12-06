@@ -3,10 +3,12 @@ import { getNetlifyDatabase } from "./database";
 import { fieldClearance, fieldInspectionTemplate, type fieldReportInput, type fieldSatelliteSchema } from "./field-inspection";
 import { dispatchWorkflow } from "./workflow-dispatch";
 import { createQueuedWorkflowRun, workflowRunSchema } from "./workflow";
+import type { AlphaAttachment } from "./alphaearth";
 
 export type FieldDraft = z.infer<typeof fieldReportInput> & {
   clearance: typeof fieldClearance;
   satellite: z.infer<typeof fieldSatelliteSchema> | null;
+  alphaComparison?: AlphaAttachment;
 };
 
 type Row = { id: string; owner_id: string; version: number; draft: FieldDraft; run_id: string | null };

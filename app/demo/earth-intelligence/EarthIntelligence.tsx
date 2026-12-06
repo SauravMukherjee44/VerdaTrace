@@ -10,6 +10,8 @@ import type { z } from "zod";
 import { VoiceReview, type WorkspaceVoiceAction } from "../VoiceReview";
 import { WorkspaceMasthead } from "../../WorkspaceMasthead";
 import { ParcelWatchlist } from "./ParcelWatchlist";
+import { ALPHA_API, alphaComparison, alphaSnapshotSchema, alphaYearSchema, type AlphaSelection, type AlphaSnapshot } from "@/lib/alphaearth";
+import { AlphaComparisonPanel } from "./AlphaComparison";
 
 type View = "latest" | "baseline" | "change";
 const viewLabels: Record<View, string> = { latest: "Latest image", baseline: "Baseline image", change: "Measured change" };
@@ -138,7 +140,10 @@ function EarthMap({ result, view, onRefresh, refreshing }: { result: EarthResult
 const day = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "UTC" });
 const checkTime = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 
-export function EarthIntelligence({ voiceGateway, voiceRequiresTicket, fieldInspection }: { voiceGateway?: string; voiceRequiresTicket: boolean; fieldInspection: boolean }) {
+export function EarthIntelligence({ voiceGateway, voiceRequiresTicket, fieldInspection, alphaPilot, alphaSelection }: {
+  voiceGateway?: string; voiceRequiresTicket: boolean; fieldInspection: boolean;
+  alphaPilot: boolean; alphaSelection?: AlphaSelection;
+}) {
   const [result, setResult] = useState<EarthResult | null>(null);
   const [published, setPublished] = useState<z.infer<typeof fieldSatelliteSchema> | null>(null);
   const hasRefreshed = useRef(false);
@@ -149,6 +154,31 @@ export function EarthIntelligence({ voiceGateway, voiceRequiresTicket, fieldInsp
   const [draft, setDraft] = useState<ReturnType<typeof buildEarthInspectionDraft> | null>(null);
   const working = useRef(false);
   const mapPanel = useRef<HTMLElement>(null);
+  const [attachmentRequest, setAttachmentRequest] = useState<AlphaSelection>();
+  const [attachmentMessage, setAttachmentMessage] = useState("");
+  const [alphaSnapshot, setAlphaSnapshot] = useState<AlphaSnapshot>();
+  const [alphaError, setAlphaError] = useState("");
+  const [alphaYear, setAlphaYear] = useState(alphaSelection?.year ?? 2024);
+  const [alphaArea, setAlphaArea] = useState(alphaSelection?.areaId);
+  const alphaVisible = alphaPilot || Boolean(alphaSelection);
+  const snapshotId = alphaSelection?.snapshotId;
+
+  useEffect(() => {
+    if (!alphaVisible) return;
+    const controller = new AbortController();
+    const url = snapshotId ? `${ALPHA_API}?snapshot=${snapshotId}` : ALPHA_API;
+    void (async () => {
+      try {
+        const response = await fetch(url, { signal: controller.signal });
+        if (!response.ok) throw new Error("The published comparison is unavailable.");
+        const next = alphaSnapshotSchema.parse(await response.json());
+        if (!controller.signal.aborted) setAlphaSnapshot(next);
+      } catch {
+        if (!controller.signal.aborted) setAlphaError("The published comparison is unavailable.");
+      }
+    })();
+    return () => controller.abort();
+  }, [alphaVisible, snapshotId]);
 
   useEffect(() => {
     if (!fieldInspection) return;
@@ -237,6 +267,23 @@ export function EarthIntelligence({ voiceGateway, voiceRequiresTicket, fieldInsp
         return { message: `${viewLabels[layer]} is open on the map.` };
       }
       case "draft_earth_inspection": return prepareDraft(args.focus === "woody" || args.focus === "bare" ? args.focus : "both");
+      case "show_alphaearth_comparison": {
+        if (!alphaSnapshot) return { error: "The published AlphaEarth comparison is unavailable." };
+        const parsed = alphaYearSchema.safeParse(args.year ?? alphaYear);
+        if (!parsed.success) return { error: "Choose a comparison year from 2021 through 2024." };
+        const area = typeof args.areaId === "string" ? args.areaId : args.year === undefined ? alphaArea : undefined;
+        const comparison = alphaComparison(alphaSnapshot, parsed.data, area);
+        if (!comparison) return { error: "That area is unavailable for the selected year. Ask which year or area to open." };
+        setAlphaYear(parsed.data);
+        setAlphaArea(area);
+        document.getElementById("alphaearth-comparison")?.scrollIntoView({ block: "start" });
+        return {
+          snapshotId: comparison.snapshotId, year: comparison.year, baseline: 2021,
+          parcelDistance: comparison.parcelDistance, coverage: comparison.parcelCoverage,
+          peers: comparison.peerValues, range: comparison.range, areaId: comparison.area?.id,
+          areaDistance: comparison.area?.distance, researchPilot: true,
+        };
+      }
       default: return { error: "This action is unavailable here." };
     }
   };
@@ -251,12 +298,14 @@ export function EarthIntelligence({ voiceGateway, voiceRequiresTicket, fieldInsp
         description={fieldInspection ? "Check satellite change at Karnapur and talk through an inspection with the evidence in view." : "Check the latest satellite observation, compare the same season, and draft a field inspection."}>
           <button type="button" onClick={() => void refresh()} disabled={busy}><RefreshCw size={17} className={busy ? "earth-spin" : undefined} />{busy ? "Checking Earth Engine…" : "Refresh live evidence"}</button>
           <a href="#earth-map-panel"><Layers3 size={16} /> Satellite map</a>
+          {alphaVisible && <a href="#alphaearth-comparison">Compare with similar sites</a>}
           <a href="#parcel-watchlist">Parcel watchlist</a>
       </WorkspaceMasthead>
 
       {!fieldInspection && <VoiceReview gateway={voiceGateway} product="earth" onWorkspaceAction={act} requiresTicket={voiceRequiresTicket} />}
       <div className={fieldInspection ? "earth-field-workspace" : "earth-grid"}>
-        {fieldInspection && <VoiceReview gateway={voiceGateway} product="earth" onWorkspaceAction={act} requiresTicket={voiceRequiresTicket} fieldInspection />}
+        {fieldInspection && <VoiceReview gateway={voiceGateway} product="earth" onWorkspaceAction={act} requiresTicket={voiceRequiresTicket} fieldInspection
+          attachmentRequest={attachmentRequest} onAttachmentFeedback={setAttachmentMessage} />}
         <div className="earth-evidence-column">
           <section className="earth-scene" id="earth-map-panel" ref={mapPanel} aria-labelledby="earth-map-title" aria-busy={busy}>
             <div className="earth-panel-heading">
@@ -338,6 +387,9 @@ export function EarthIntelligence({ voiceGateway, voiceRequiresTicket, fieldInsp
           </aside>
         </div>
       </div>
+      {alphaVisible && <AlphaComparisonPanel snapshot={alphaSnapshot} error={alphaError} year={alphaYear} area={alphaArea}
+        onYear={(year) => { setAlphaYear(year); setAlphaArea(undefined); setAttachmentMessage(""); }} onArea={setAlphaArea}
+        attachmentMessage={attachmentMessage} onAttach={fieldInspection && alphaPilot ? setAttachmentRequest : undefined} />}
       <ParcelWatchlist />
     </div>
   );

@@ -463,6 +463,7 @@ export default function ResearchPage() {
                 Annual parcel representations for comparable-site retrieval,
                 historical deviation, and expert-calibrated anomaly ranking.
               </p>
+              {process.env.VERDATRACE_ALPHAEARTH === "true" && <Link href="/demo/earth-intelligence#alphaearth-comparison">Open the Karnapur research pilot</Link>}
             </article>
           </div>
 

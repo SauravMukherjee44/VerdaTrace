@@ -1,5 +1,7 @@
 "use client";
 
+import { alphaOpenUrl, type AlphaAttachment } from "@/lib/alphaearth";
+
 import { useEffect, useState } from "react";
 
 type Report = {
@@ -7,6 +9,7 @@ type Report = {
     location: string; observation: string; example: boolean;
     clearance: { parcel: string; location: string; clause: string; duty: string; approvalUrl: string; projectUrl: string; mapUrl: string };
     satellite: { id: string; status: string; latest: { date: string; id: string } | null; pairedCoverage: number; woodyCoverLossHa: number | null; newBareGroundHa: number | null } | null;
+    alphaComparison?: AlphaAttachment;
   };
   version: number; status: string; canDecide: boolean; csrf: string;
   approval: { decision: string; rationale: string } | null;
@@ -85,6 +88,15 @@ export function FieldReview({ runId }: { runId: string }) {
         </> : <p>No usable satellite comparison was available when this report was saved.</p>}
         <a href={draft.clearance.mapUrl}>Open parcel map</a>
       </section>
+      {draft.alphaComparison && <section>
+        <h2>AlphaEarth research comparison</h2>
+        <p>2021 → {draft.alphaComparison.year} · {draft.alphaComparison.area ? `Area ${draft.alphaComparison.area.id}` : "Whole parcel"} · {draft.alphaComparison.parcelCoverage.toFixed(1)}% paired coverage</p>
+        <p>Parcel distance {draft.alphaComparison.parcelDistance?.toFixed(3)}.{draft.alphaComparison.range
+          ? ` Comparable-site range ${draft.alphaComparison.range.min.toFixed(3)}–${draft.alphaComparison.range.max.toFixed(3)}.`
+          : " Insufficient comparable sites."}</p>
+        <p>Snapshot <code>{draft.alphaComparison.snapshotId}</code></p>
+        <a href={alphaOpenUrl(draft.alphaComparison.snapshotId, draft.alphaComparison.year, draft.alphaComparison.area?.id)}>Open the exact comparison and source imagery</a>
+      </section>}
       {report.approval && <section><h2>Reviewer decision</h2><p>{report.approval.rationale}</p></section>}
       {report.canDecide && <section>
         <h2>Review decision</h2><label>Reason for the decision<textarea value={rationale} maxLength={1000} onChange={(event) => setRationale(event.target.value)} /></label>

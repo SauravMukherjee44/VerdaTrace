@@ -46,9 +46,13 @@ function reportSpeech(draft, challenge) {
   const date = draft.satellite?.latest?.date?.slice(0, 10);
   const coverage = draft.satellite?.pairedCoverage;
   const citation = draft.clearance?.clause;
+  const comparison = draft.alphaComparison;
+  const area = comparison?.area?.id;
+  const comparisonHindi = comparison ? `${comparison.year} की अल्फ़ाअर्थ शोध तुलना${area ? " और क्षेत्र " + area : ""} मैदानी सत्यापन के लिए संलग्न है। ` : "";
+  const comparisonEnglish = comparison ? `The ${comparison.year} AlphaEarth research comparison${area ? " for area " + area : ""} is attached for field verification. ` : "";
   const code = challenge?.split("").map((digit) => (draft.language === "hi-IN" ? hindiDigits : englishDigits)[Number(digit)]).join(" ");
   if (draft.language === "hi-IN") {
-    return `कर्णपुर संरक्षित वन की निरीक्षण रिपोर्ट। स्थान: ${draft.location}। ${draft.example ? "उदाहरण अवलोकन" : "अवलोकन"}: ${draft.observation}। ${date ? "उपग्रह चित्र की तारीख " + date + " है। तुलना की उपयोगी कवरेज " + Number(coverage).toFixed(1) + " प्रतिशत है।" : "रिपोर्ट में कोई उपयोगी उपग्रह तुलना उपलब्ध नहीं है।"} ${citation ? "वन स्वीकृति का संदर्भ " + citation + " रिपोर्ट में संलग्न है। " : ""}${code ? "भेजने के लिए कहें: " + confirmationSpeech(draft.language, code) + "।" : "रिपोर्ट भेजने के लिए Google से साइन इन करें।"}`;
+    return `कर्णपुर संरक्षित वन की निरीक्षण रिपोर्ट। स्थान: ${draft.location}। ${draft.example ? "उदाहरण अवलोकन" : "अवलोकन"}: ${draft.observation}। ${date ? "उपग्रह चित्र की तारीख " + date + " है। तुलना की उपयोगी कवरेज " + Number(coverage).toFixed(1) + " प्रतिशत है।" : "रिपोर्ट में कोई उपयोगी उपग्रह तुलना उपलब्ध नहीं है।"} ${comparisonHindi}${citation ? "वन स्वीकृति का संदर्भ " + citation + " रिपोर्ट में संलग्न है। " : ""}${code ? "भेजने के लिए कहें: " + confirmationSpeech(draft.language, code) + "।" : "रिपोर्ट भेजने के लिए Google से साइन इन करें।"}`;
   }
   return `Karnapur Protected Forest inspection report. Location: ${draft.location}. ${draft.example ? "Example observation" : "Field observation"}: ${draft.observation}. ${date ? "The satellite image is dated " + date + " with " + Number(coverage).toFixed(1) + " percent joint usable coverage." : "There is no usable satellite comparison attached to this draft."} ${citation ? "The forest clearance reference is " + citation + ". " : ""}${code ? "To send, say: " + confirmationSpeech(draft.language, code) + "." : "Sign in with Google to submit a report for review."}`;
 }
@@ -149,6 +153,26 @@ export function createFieldSession({ origin, secret, officer, officerExpires, id
     }
   }
 
+  async function attach(selection) {
+    if (!officer) return { error: "Sign in with Google to attach comparison evidence." };
+    if (!draft || !version || runId) return { error: "Save a field observation in an editable draft first." };
+    if (inFlight) return { error: "A field report action is already in progress." };
+    if (selection !== null && (!selection || typeof selection !== "object" || !/^[a-f0-9]{64}$/.test(selection.snapshotId ?? "") ||
+        !Number.isInteger(selection.year) || selection.year < 2021 || selection.year > 2024 ||
+        (selection.areaId !== undefined && !/^K-\d{3}$/.test(selection.areaId)))) {
+      return { error: "Choose a published comparison year and area." };
+    }
+    inFlight = true;
+    dirty();
+    try {
+      ({ draft, version } = await request("attach", { version, selection }));
+      announce();
+      return { message: selection ? "AlphaEarth comparison attached. Read back the updated report before sending." : "Comparison removed. Read back the updated report before sending.", version };
+    } finally {
+      inFlight = false;
+    }
+  }
+
   async function read(spokenRequest) {
     if (!draft || runId) return { error: "Prepare an editable inspection draft first." };
     if (inFlight) return { error: "A field report action is already in progress." };
@@ -239,5 +263,5 @@ export function createFieldSession({ origin, secret, officer, officerExpires, id
       Date.now() - readback.heardAt < confirmationWindowMs && acceptsFieldConfirmation(text, readback.challenge));
   }
 
-  return { load, inputStarted, save, read, played, submit, interrupt, dirty, finishVoice, confirmationMatches };
+  return { load, inputStarted, save, attach, read, played, submit, interrupt, dirty, finishVoice, confirmationMatches };
 }
