@@ -165,7 +165,7 @@ export async function stalledFieldRuns() {
   const db = await database();
   return db.sql<{ run_id: string; owner_id: string }>`
     SELECT f.run_id, f.owner_id FROM field_inspections f JOIN workflow_runs w ON f.run_id = w.id
-    WHERE w.status IN ('queued', 'running') AND w.updated_at < ${Date.now() - 45_000}
+    WHERE f.dispatched_at IS NOT NULL AND w.status IN ('queued', 'running') AND w.updated_at < ${Date.now() - 45_000}
     ORDER BY w.updated_at LIMIT 3
   `;
 }
