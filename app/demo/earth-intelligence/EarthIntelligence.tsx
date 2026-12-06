@@ -271,7 +271,9 @@ export function EarthIntelligence({ voiceGateway, voiceRequiresTicket, fieldInsp
         if (!alphaSnapshot) return { error: "The published AlphaEarth comparison is unavailable." };
         const parsed = alphaYearSchema.safeParse(args.year ?? alphaYear);
         if (!parsed.success) return { error: "Choose a comparison year from 2021 through 2024." };
-        const area = typeof args.areaId === "string" ? args.areaId : args.year === undefined ? alphaArea : undefined;
+        const namedArea = typeof args.areaId === "string" ? args.areaId.trim() : "";
+        const wholeParcel = /^(?:whole parcel|parcel|karnapur(?: protected forest)?(?:[ ·,]+patch 2)?|patch 2|कर्णपुर|पूरा क्षेत्र)$/iu.test(namedArea);
+        const area = wholeParcel ? undefined : namedArea ? namedArea.toUpperCase().replace(/^AREA\s+/, "") : args.year === undefined ? alphaArea : undefined;
         const comparison = alphaComparison(alphaSnapshot, parsed.data, area);
         if (!comparison) return { error: "That area is unavailable for the selected year. Ask which year or area to open." };
         setAlphaYear(parsed.data);
@@ -304,7 +306,7 @@ export function EarthIntelligence({ voiceGateway, voiceRequiresTicket, fieldInsp
 
       {!fieldInspection && <VoiceReview gateway={voiceGateway} product="earth" onWorkspaceAction={act} requiresTicket={voiceRequiresTicket} />}
       <div className={fieldInspection ? "earth-field-workspace" : "earth-grid"}>
-        {fieldInspection && <VoiceReview gateway={voiceGateway} product="earth" onWorkspaceAction={act} requiresTicket={voiceRequiresTicket} fieldInspection
+        {fieldInspection && <VoiceReview gateway={voiceGateway} product="earth" onWorkspaceAction={act} requiresTicket={voiceRequiresTicket} fieldInspection alphaAvailable={alphaVisible}
           attachmentRequest={attachmentRequest} onAttachmentFeedback={setAttachmentMessage} />}
         <div className="earth-evidence-column">
           <section className="earth-scene" id="earth-map-panel" ref={mapPanel} aria-labelledby="earth-map-title" aria-busy={busy}>

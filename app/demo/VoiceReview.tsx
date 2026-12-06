@@ -115,6 +115,10 @@ const fieldPrompts = [
   { label: "What changed?", question: "What changed in the latest usable satellite comparison at Karnapur?" },
   { label: "बदलाव दिखाएँ", question: "कर्णपुर के बदलाव का नक्शा दिखाइए।" },
 ];
+const alphaPrompts = [
+  { label: "Compare with similar sites", question: "Open the 2024 AlphaEarth comparison for the whole parcel and explain how Karnapur compared with its references." },
+  { label: "समान क्षेत्रों से तुलना", question: "कर्णपुर के पूरे क्षेत्र की 2023 की अल्फ़ाअर्थ तुलना दिखाएँ।" },
+];
 
 export function VoiceReview({
   gateway,
@@ -122,6 +126,7 @@ export function VoiceReview({
   onWorkspaceAction,
   requiresTicket = false,
   fieldInspection = false,
+  alphaAvailable = false,
   attachmentRequest,
   onAttachmentFeedback,
 }: {
@@ -130,6 +135,7 @@ export function VoiceReview({
   onWorkspaceAction?: WorkspaceVoiceAction;
   requiresTicket?: boolean;
   fieldInspection?: boolean;
+  alphaAvailable?: boolean;
   attachmentRequest?: AlphaSelection;
   onAttachmentFeedback?: (message: string) => void;
 }) {
@@ -541,7 +547,7 @@ export function VoiceReview({
             )) : <p className="voice-review-empty">{fieldInspection ? "Ask what changed at Karnapur, then dictate what you saw and where." : "Start speaking or type a question to see the transcript here."}</p>}
           </div>
           <div className="voice-review-questions">
-            {(fieldInspection ? fieldPrompts : settings.prompts.map((question) => ({ label: question, question }))).map(({ label, question }) => <button type="button" key={question} disabled={!gateway || state === "connecting"} onClick={() => sendText(question)}>{label}</button>)}
+            {(fieldInspection ? [...fieldPrompts, ...(alphaAvailable ? alphaPrompts : [])] : settings.prompts.map((question) => ({ label: question, question }))).map(({ label, question }) => <button type="button" key={question} disabled={!gateway || state === "connecting"} onClick={() => sendText(question)}>{label}</button>)}
           </div>
           <form className="voice-review-composer" onSubmit={submit}>
             <input aria-label={fieldInspection ? "Type a question or observation" : "Type a question"} placeholder={fieldInspection ? "Type a question or note" : "Type a question"} value={message} onChange={(event) => setMessage(event.target.value)} maxLength={600} disabled={!gateway} />
