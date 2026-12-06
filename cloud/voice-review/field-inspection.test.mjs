@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { acceptsFieldConfirmation, createFieldSession } from "./field-inspection.mjs";
 
-function harness(t, officer = "test-officer") {
+function harness(t, officer = "test-officer", getEvidence) {
   const events = [];
   const calls = [];
   let saved;
@@ -21,7 +21,7 @@ function harness(t, officer = "test-officer") {
   const field = createFieldSession({
     origin: "https://example.test", secret: "test-secret", id: "test-draft", auth, officer,
     officerExpires: Math.floor(Date.now() / 1000) + 600,
-    send: (type, data) => events.push({ type, ...data }),
+    send: (type, data) => events.push({ type, ...data }), getEvidence,
   });
   return { field, events, calls };
 }
@@ -65,8 +65,41 @@ test("spoken confirmation requires a later completed turn", async (t) => {
   const command = "send this report for review " + digits;
   assert.equal(await field.finishVoice(command), false);
   field.inputStarted();
+  assert.equal(field.confirmationMatches(command), true);
+  assert.equal(field.confirmationMatches(command.slice(0, -2)), false);
   assert.equal(await field.finishVoice(command), true);
+  assert.equal(await field.finishVoice(command), undefined);
   assert.equal(calls.filter((action) => action === "submit").length, 1);
+});
+
+test("read-back expires and typed edits require a new read-back", async (t) => {
+  const { field, events, calls } = harness(t);
+  await field.save(report);
+  await field.read();
+  const first = events.findLast((event) => event.type === "fieldReadback");
+  field.played(first.id, first.version);
+  const expiresAt = events.findLast((event) => event.type === "fieldDraft").expiresAt;
+  t.mock.method(Date, "now", () => expiresAt);
+  assert.equal(await field.submit("button", first.version), false);
+  t.mock.restoreAll();
+  await field.read();
+  const second = events.findLast((event) => event.type === "fieldReadback");
+  field.played(second.id, second.version);
+  field.dirty();
+  assert.equal(await field.submit("button", second.version), false);
+  assert.equal(calls.includes("submit"), false);
+});
+
+test("an anonymous read-back uses published evidence and explains sign-in", async (t) => {
+  const getEvidence = async () => ({ clearance: { clause: "2" }, satellite: { latest: { date: "2026-12-02" }, pairedCoverage: 99.7 } });
+  const { field, events, calls } = harness(t, null, getEvidence);
+  await field.save(report);
+  await field.read();
+  const playback = events.findLast((event) => event.type === "fieldReadback");
+  assert.match(playback.text, /2026-12-02.*99\.7 percent.*condition 2.*Sign in with Google/);
+  field.played(playback.id, playback.version);
+  assert.equal(events.findLast((event) => event.type === "fieldDraft").confirmation, undefined);
+  assert.deepEqual(calls, []);
 });
 
 test("interrupted read-back and anonymous previews cannot enqueue a report", async (t) => {

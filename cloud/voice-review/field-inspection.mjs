@@ -2,6 +2,7 @@ import { createHmac, randomInt, randomUUID } from "node:crypto";
 
 const englishDigits = "zero one two three four five six seven eight nine".split(" ");
 const hindiDigits = "शून्य एक दो तीन चार पाँच छह सात आठ नौ".split(" ");
+const confirmationWindowMs = 60_000;
 
 function normalized(text) {
   const numbers = "०१२३४५६७८९";
@@ -25,13 +26,14 @@ export function acceptsFieldConfirmation(text, challenge) {
 function reportSpeech(draft, challenge) {
   const date = draft.satellite?.latest?.date?.slice(0, 10);
   const coverage = draft.satellite?.pairedCoverage;
+  const citation = draft.clearance?.clause;
   if (draft.language === "hi-IN") {
-    return `कर्णपुर संरक्षित वन की निरीक्षण रिपोर्ट। स्थान: ${draft.location}। ${draft.example ? "उदाहरण अवलोकन" : "अवलोकन"}: ${draft.observation}। ${date ? "उपग्रह चित्र की तारीख " + date + " है। तुलना की उपयोगी कवरेज " + Number(coverage).toFixed(1) + " प्रतिशत है।" : "रिपोर्ट में कोई उपयोगी उपग्रह तुलना उपलब्ध नहीं है।"} भेजने के लिए कहें: यह रिपोर्ट समीक्षा के लिए भेजें ${challenge.split("").join(" ")}।`;
+    return `कर्णपुर संरक्षित वन की निरीक्षण रिपोर्ट। स्थान: ${draft.location}। ${draft.example ? "उदाहरण अवलोकन" : "अवलोकन"}: ${draft.observation}। ${date ? "उपग्रह चित्र की तारीख " + date + " है। तुलना की उपयोगी कवरेज " + Number(coverage).toFixed(1) + " प्रतिशत है।" : "रिपोर्ट में कोई उपयोगी उपग्रह तुलना उपलब्ध नहीं है।"} ${citation ? "वन स्वीकृति की शर्त " + citation + " रिपोर्ट में संलग्न है। " : ""}${challenge ? "भेजने के लिए कहें: यह रिपोर्ट समीक्षा के लिए भेजें " + challenge.split("").join(" ") + "।" : "रिपोर्ट भेजने के लिए Google से साइन इन करें।"}`;
   }
-  return `Karnapur Protected Forest inspection report. Location: ${draft.location}. ${draft.example ? "Example observation" : "Field observation"}: ${draft.observation}. ${date ? "The satellite image is dated " + date + " with " + Number(coverage).toFixed(1) + " percent joint usable coverage." : "There is no usable satellite comparison attached to this draft."} To send, say: send this report for review ${challenge.split("").join(" ")}.`;
+  return `Karnapur Protected Forest inspection report. Location: ${draft.location}. ${draft.example ? "Example observation" : "Field observation"}: ${draft.observation}. ${date ? "The satellite image is dated " + date + " with " + Number(coverage).toFixed(1) + " percent joint usable coverage." : "There is no usable satellite comparison attached to this draft."} ${citation ? "Forest clearance condition " + citation + " is linked in the report. " : ""}${challenge ? "To send, say: send this report for review " + challenge.split("").join(" ") + "." : "Sign in with Google to submit a report for review."}`;
 }
 
-export function createFieldSession({ origin, secret, officer, officerExpires, id, auth, send }) {
+export function createFieldSession({ origin, secret, officer, officerExpires, id, auth, send, getEvidence }) {
   let version = 0;
   let draft;
   let runId;
@@ -59,8 +61,30 @@ export function createFieldSession({ origin, secret, officer, officerExpires, id
     return body;
   }
 
+  async function synthesize(text, language) {
+    const client = await auth.getClient();
+    const { data } = await client.request({
+      url: "https://texttospeech.googleapis.com/v1/text:synthesize", method: "POST", timeout: 10_000,
+      data: { input: { text }, voice: { languageCode: language, name: `${language}-Standard-A` },
+        audioConfig: { audioEncoding: "LINEAR16", sampleRateHertz: 24000 } },
+    });
+    if (typeof data.audioContent !== "string") throw new Error("Cloud Text-to-Speech did not return audio.");
+    return data.audioContent;
+  }
+
   function announce() {
-    send("fieldDraft", { version, draft, runId, authenticated: Boolean(officer), canConfirm: Boolean(readback?.heardAt && !runId && officer) });
+    const expiresAt = readback?.heardAt ? readback.heardAt + confirmationWindowMs : undefined;
+    const confirmationReady = Boolean(expiresAt && expiresAt > Date.now() && !runId);
+    send("fieldDraft", {
+      version, draft, runId, authenticated: Boolean(officer),
+      reading: Boolean(readback && !readback.heardAt),
+      canConfirm: Boolean(confirmationReady && turn === readback?.turn && officer),
+      expiresAt,
+      confirmation: confirmationReady && officer && readback ? {
+        digits: readback.challenge.split("").join(" "),
+        phrase: draft.language === "hi-IN" ? "यह रिपोर्ट समीक्षा के लिए भेजें" : "Send this report for review",
+      } : undefined,
+    });
   }
 
   async function load() {
@@ -70,11 +94,12 @@ export function createFieldSession({ origin, secret, officer, officerExpires, id
 
   function inputStarted() {
     turn += 1;
-    if (readback && !readback.heardAt) {
+    if (!readback) return;
+    if (!readback.heardAt) {
       readback = undefined;
       send("fieldReadbackInterrupted");
-      announce();
     }
+    announce();
   }
 
   async function save(report) {
@@ -91,7 +116,8 @@ export function createFieldSession({ origin, secret, officer, officerExpires, id
     try {
       if (officer) ({ draft, version } = await request("save", { version, report: next }));
       else {
-        draft = next;
+        const evidence = draft ?? await getEvidence?.().catch(() => undefined);
+        draft = { clearance: evidence?.clearance, satellite: evidence?.satellite, ...next };
         version += 1;
       }
       announce();
@@ -109,20 +135,14 @@ export function createFieldSession({ origin, secret, officer, officerExpires, id
     const pending = { id: randomUUID(), version, challenge, turn, heardAt: null, sentAt: null, durationMs: 0 };
     readback = pending;
     announce();
-    const text = reportSpeech(draft, challenge);
+    const text = reportSpeech(draft, officer ? challenge : undefined);
     inFlight = true;
     try {
-      const client = await auth.getClient();
-      const { data } = await client.request({
-        url: "https://texttospeech.googleapis.com/v1/text:synthesize", method: "POST", timeout: 10_000,
-        data: { input: { text }, voice: { languageCode: draft.language, name: `${draft.language}-Standard-A` },
-          audioConfig: { audioEncoding: "LINEAR16", sampleRateHertz: 24000 } },
-      });
+      const audio = await synthesize(text, draft.language);
       if (readback !== pending || pending.turn !== turn) return { error: "Read-back was interrupted. Ask to hear the latest draft again." };
-      if (typeof data.audioContent !== "string") throw new Error("Cloud read-back did not return audio.");
-      pending.durationMs = Math.max(0, (Buffer.from(data.audioContent, "base64").length - 44) / 48);
+      pending.durationMs = Math.max(0, (Buffer.from(audio, "base64").length - 44) / 48);
       pending.sentAt = Date.now();
-      send("fieldReadback", { id: pending.id, version, text, audio: data.audioContent });
+      send("fieldReadback", { id: pending.id, version, text, audio });
       return { message: "Read-back audio is playing. Wait for the officer’s separate confirmation and do not paraphrase it." };
     } catch (error) {
       if (readback === pending) readback = undefined;
@@ -144,7 +164,7 @@ export function createFieldSession({ origin, secret, officer, officerExpires, id
   async function submit(source, value) {
     const pending = readback;
     if (!officer || !pending?.heardAt || pending.version !== version || inFlight || runId) return false;
-    if (Date.now() - pending.heardAt > 60_000) return false;
+    if (Date.now() - pending.heardAt >= confirmationWindowMs) return false;
     if (source === "voice" && (turn <= pending.turn || !acceptsFieldConfirmation(value, pending.challenge))) return false;
     if (source === "button" && (value !== version || turn !== pending.turn)) return false;
     inFlight = true;
@@ -154,6 +174,14 @@ export function createFieldSession({ origin, secret, officer, officerExpires, id
       readback = undefined;
       announce();
       send("fieldSubmitted", result);
+      const submittedTurn = turn;
+      const retrying = result.status === "retry_pending";
+      const text = draft.language === "hi-IN"
+        ? retrying ? "रिपोर्ट सुरक्षित है। समीक्षा के लिए दोबारा भेजने की कोशिश होगी।" : "रिपोर्ट समीक्षा के लिए कतार में है।"
+        : retrying ? "Your report is saved. The review queue will retry." : "Your report is queued for review.";
+      void synthesize(text, draft.language).then((audio) => {
+        if (turn === submittedTurn) send("fieldAnnouncement", { audio, text });
+      }).catch(() => {});
       return true;
     } finally {
       inFlight = false;
@@ -180,5 +208,10 @@ export function createFieldSession({ origin, secret, officer, officerExpires, id
     return submit("voice", text);
   }
 
-  return { load, inputStarted, save, read, played, submit, interrupt, dirty, finishVoice };
+  function confirmationMatches(text) {
+    return Boolean(officer && readback?.heardAt && turn > readback.turn &&
+      Date.now() - readback.heardAt < confirmationWindowMs && acceptsFieldConfirmation(text, readback.challenge));
+  }
+
+  return { load, inputStarted, save, read, played, submit, interrupt, dirty, finishVoice, confirmationMatches };
 }

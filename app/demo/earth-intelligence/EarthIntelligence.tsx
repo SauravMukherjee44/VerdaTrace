@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import * as maplibre from "maplibre-gl";
-import { ClipboardPenLine, ExternalLink, Layers3, MapPin, RefreshCw } from "lucide-react";
+import { ClipboardPenLine, ExternalLink, Layers3, MapPin, RefreshCw, Satellite } from "lucide-react";
 import { DYNAMIC_WORLD_ATTRIBUTION } from "@/lib/spatial";
 import { buildEarthInspectionDraft, EARTH_DRAFT_STORAGE, EARTH_METHOD, earthParcel, earthResultSchema, type EarthResult } from "@/lib/earth-intelligence";
 import type { fieldSatelliteSchema } from "@/lib/field-inspection";
@@ -114,13 +114,11 @@ export function EarthIntelligence({ voiceGateway, voiceRequiresTicket, fieldInsp
   const hasRefreshed = useRef(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
+  const [loadingEvidence, setLoadingEvidence] = useState(fieldInspection);
   const [view, setView] = useState<View>("latest");
   const [draft, setDraft] = useState<ReturnType<typeof buildEarthInspectionDraft> | null>(null);
   const working = useRef(false);
   const mapPanel = useRef<HTMLElement>(null);
-  const focusMap = () => mapPanel.current?.scrollIntoView({
-    block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
-  });
 
   useEffect(() => {
     if (!fieldInspection) return;
@@ -139,6 +137,8 @@ export function EarthIntelligence({ voiceGateway, voiceRequiresTicket, fieldInsp
         }
       } catch {
         // The officer can still request a live refresh.
+      } finally {
+        if (!controller.signal.aborted) setLoadingEvidence(false);
       }
     })();
     return () => controller.abort();
@@ -203,7 +203,7 @@ export function EarthIntelligence({ voiceGateway, voiceRequiresTicket, fieldInsp
         if (layer !== "latest" && layer !== "baseline" && layer !== "change") return { error: "Choose the latest image, baseline, or change layer." };
         if (!result?.tiles?.[layer] || !result.tileExpiresAt || Date.parse(result.tileExpiresAt) <= Date.now()) return { error: "This layer is unavailable. Refresh and check the imagery coverage." };
         setView(layer);
-        focusMap();
+        if (!fieldInspection) mapPanel.current?.scrollIntoView({ block: "nearest" });
         return { message: `${viewLabels[layer]} is open on the map.` };
       }
       case "draft_earth_inspection": return prepareDraft(args.focus === "woody" || args.focus === "bare" ? args.focus : "both");
@@ -212,13 +212,16 @@ export function EarthIntelligence({ voiceGateway, voiceRequiresTicket, fieldInsp
   };
 
   const bestBaseline = result?.baseline?.scenes.find((scene) => scene.observedPercent >= EARTH_METHOD.latestSceneMinCoverage);
+  const latest = result?.latest ?? published?.latest;
+  const evidenceDate = latest ? day.format(new Date(latest.date)) : undefined;
+  const activeLayer = view === "baseline" && bestBaseline ? day.format(new Date(bestBaseline.date)) : evidenceDate;
   return (
-    <div className="earth-workspace" data-method={EARTH_METHOD.version}>
+    <div className="earth-workspace" data-method={EARTH_METHOD.version} data-field-inspection={fieldInspection}>
       <header className="earth-heading">
         <div>
           <a href="/demo/spatial-evidence">Spatial Evidence</a>
           <h1>Earth Intelligence</h1>
-          <p>Check the latest satellite observation, compare the same season, and draft a field inspection.</p>
+          <p>{fieldInspection ? "Ask what changed at Karnapur and talk through an inspection with the evidence in view." : "Check the latest satellite observation, compare the same season, and draft a field inspection."}</p>
         </div>
         <div className="earth-heading-actions">
           <a href="#parcel-watchlist">Parcel watchlist</a>
@@ -226,12 +229,9 @@ export function EarthIntelligence({ voiceGateway, voiceRequiresTicket, fieldInsp
         </div>
       </header>
 
-      <VoiceReview gateway={voiceGateway} product="earth" onWorkspaceAction={act} requiresTicket={voiceRequiresTicket} fieldInspection={fieldInspection} />
-      {fieldInspection && published?.latest && !result && <p className="voice-review-notice" role="status">
-        Latest published comparison uses imagery from {day.format(new Date(published.latest.date))} with {published.pairedCoverage.toFixed(1)}% joint usable coverage.
-        Refresh Earth Engine to open its map layers.
-      </p>}
-      <div className="earth-grid">
+      {!fieldInspection && <VoiceReview gateway={voiceGateway} product="earth" onWorkspaceAction={act} requiresTicket={voiceRequiresTicket} />}
+      <div className={fieldInspection ? "earth-field-workspace" : "earth-grid"}>
+        {fieldInspection && <VoiceReview gateway={voiceGateway} product="earth" onWorkspaceAction={act} requiresTicket={voiceRequiresTicket} fieldInspection />}
         <section className="earth-scene" id="earth-map-panel" ref={mapPanel} aria-labelledby="earth-map-title">
           <div className="earth-panel-heading">
             <div><span><Layers3 size={15} /> Satellite evidence</span><h2 id="earth-map-title">{earthParcel.name}</h2><p>{earthParcel.location}</p></div>
@@ -241,15 +241,22 @@ export function EarthIntelligence({ voiceGateway, voiceRequiresTicket, fieldInsp
           </div>
           <EarthMap key={result?.id ?? "boundary"} result={result} view={view} />
           <div className="earth-scenes-caption">
-            <span>{view === "baseline" && bestBaseline ? `Baseline source scene acquired ${day.format(new Date(bestBaseline.date))}` : result?.latest ? `Latest usable source scene acquired ${day.format(new Date(result.latest.date))}` : "Official boundary shown. Refresh to load satellite imagery."}</span>
+            <span>{activeLayer ? `${view === "baseline" ? "Baseline" : "Latest usable"} acquisition · ${activeLayer}` : loadingEvidence ? "Loading the latest published evidence…" : "Official boundary shown. Refresh to load satellite imagery."}</span>
             <a href={earthParcel.boundaryUrl} target="_blank" rel="noopener">Download source KML <ExternalLink size={13} /></a>
           </div>
+          {fieldInspection && (
+            <div className="earth-field-evidence">
+              <div><Satellite size={17} /><span>Sentinel-2 · Dynamic World{published?.baseline ? ` · ${published.pairedCoverage.toFixed(1)}% joint coverage` : ""}</span></div>
+              <a href={earthParcel.approvalUrl} target="_blank" rel="noopener">Open official clearance <ExternalLink size={13} /></a>
+              {notice && <p role="status">{notice}</p>}
+            </div>
+          )}
         </section>
 
         <aside className="earth-inspector" aria-label="Evidence and inspection">
           <section className="earth-card" aria-labelledby="earth-observations">
             <h2 id="earth-observations">Observation and change</h2>
-            {notice && <p className="earth-warning" role="alert">{notice}</p>}
+            {!fieldInspection && notice && <p className="earth-warning" role="alert">{notice}</p>}
             <p className={result?.status !== "measured" && result ? "earth-warning" : "earth-observation-status"} role="status">
               {busy ? "Checking recent scenes and the previous year’s matching window." : result ? (
                 result.status === "measured" ? "Same-season comparison ready." :
@@ -292,7 +299,7 @@ export function EarthIntelligence({ voiceGateway, voiceRequiresTicket, fieldInsp
               <a href={earthParcel.sourceUrl} target="_blank" rel="noopener">Open PARIVESH parcel record <ExternalLink size={13} /></a>
             </div>
           </section>
-          <section className="earth-card">
+          {!fieldInspection && <section className="earth-card">
             <h2>Field inspection</h2>
             <p>Use the highlighted areas to guide a field check. Satellite signals alone cannot establish whether a clearance condition has been met.</p>
             {draft ? <a className="earth-primary" href="/demo/workflows?draft=earth#workflow-editor"><ClipboardPenLine size={17} /> Open workflow draft</a> :
@@ -300,7 +307,7 @@ export function EarthIntelligence({ voiceGateway, voiceRequiresTicket, fieldInsp
                 const outcome = prepareDraft();
                 if ("error" in outcome && outcome.error) setNotice(outcome.error);
               }}><ClipboardPenLine size={17} /> Prepare inspection draft</button>}
-          </section>
+          </section>}
         </aside>
       </div>
       <ParcelWatchlist />

@@ -18,7 +18,7 @@ export default function DemoPage() {
       <SiteHeader demoContext currentPage="demo" />
       <main className="demo-landing">
         <DemoSectionLinks />
-        <DemoWalkthrough />
+        <DemoWalkthrough fieldInspection={process.env.VERDATRACE_FIELD_INSPECTION === "true"} />
         <section className="product-demos" aria-labelledby="interactive-demos">
           <div className="product-demos-inner">
             <header className="product-demos-heading" id="interactive-demos">
@@ -27,7 +27,6 @@ export default function DemoPage() {
               <div className="product-demos-voice">
                 <Mic size={16} aria-hidden="true" />
                 <span>Voice Review in English, Hindi, and Hinglish</span>
-                {process.env.VERDATRACE_FIELD_INSPECTION === "true" && <a href="/demo/earth-intelligence#voice-review">Start a field inspection <ArrowUpRight size={15} /></a>}
               </div>
             </header>
             <div className="product-demos-grid">

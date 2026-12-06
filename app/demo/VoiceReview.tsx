@@ -22,6 +22,7 @@ type Connection = {
   stream?: MediaStream;
   worklet?: AudioWorkletNode;
   playing: Set<AudioBufferSourceNode>;
+  workspaceActions: Set<string>;
   playAt: number;
   readback?: AudioBufferSourceNode;
 };
@@ -107,6 +108,11 @@ const products = {
   },
 };
 
+const fieldPrompts = [
+  { label: "What changed?", question: "What changed in the latest usable satellite comparison at Karnapur?" },
+  { label: "बदलाव दिखाएँ", question: "कर्णपुर के बदलाव का नक्शा दिखाइए।" },
+];
+
 export function VoiceReview({
   gateway,
   product = "case",
@@ -148,7 +154,7 @@ export function VoiceReview({
     hold(false);
     setHoldMode(next);
   }
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(fieldInspection);
   const [workspaceResult, setWorkspaceResult] = useState("");
   const action = useRef(onWorkspaceAction);
   useEffect(() => { action.current = onWorkspaceAction; }, [onWorkspaceAction]);
@@ -156,6 +162,7 @@ export function VoiceReview({
   const [error, setError] = useState("");
   const [muted, setMuted] = useState(false);
   const [hasMicrophone, setHasMicrophone] = useState(false);
+  const [addingMic, setAddingMic] = useState(false);
   const [entries, setEntries] = useState<Transcript[]>([]);
   const [evidence, setEvidence] = useState<Evidence>();
   const [proposal, setProposal] = useState<Proposal | null>(null);
@@ -168,12 +175,6 @@ export function VoiceReview({
   const transcript = useRef<HTMLDivElement>(null);
   const meter = useRef<HTMLSpanElement>(null);
 
-  useEffect(() => () => {
-    attempt.current += 1;
-    const current = connection.current;
-    connection.current = undefined;
-    if (current) stopConnection(current);
-  }, []);
   useEffect(() => {
     if (transcript.current) transcript.current.scrollTop = transcript.current.scrollHeight;
   }, [entries]);
@@ -184,9 +185,79 @@ export function VoiceReview({
     connection.current = undefined;
     if (current) stopConnection(current);
     activeTurn.current = false;
+    hold(false);
     meter.current?.style.removeProperty("--voice-level");
     setState("idle");
     setProposal(null);
+  }
+
+  function attachMicrophone(current: Connection, stream: MediaStream) {
+    const { audio, socket } = current;
+    const input = audio.createMediaStreamSource(stream);
+    const worklet = new AudioWorkletNode(audio, "review-microphone");
+    current.worklet = worklet;
+    current.stream = stream;
+    input.connect(worklet);
+    worklet.connect(audio.destination);
+    worklet.port.onmessage = ({ data }: MessageEvent<ArrayBuffer>) => {
+      if (connection.current !== current || socket.readyState !== WebSocket.OPEN) return;
+      const gate = microphoneGate.current;
+      const enabled = stream.getAudioTracks().some((track) => track.enabled) &&
+        (!fieldInspection || !gate.holdMode || gate.holding);
+      const samples = new Int16Array(data);
+      const energy = enabled ? samples.reduce((total, sample) => total + (sample / 32768) ** 2, 0) : 0;
+      const amplitude = Math.sqrt(energy / samples.length);
+      if (fieldInspection && amplitude > 0.025) {
+        const now = performance.now();
+        if (now - lastSpeech.current > 220) measuredTurn.current = false;
+        lastSpeech.current = now;
+      }
+      if (fieldInspection || enabled) {
+        if (socket.bufferedAmount <= 16000) {
+          const bytes = String.fromCharCode(...(enabled ? new Uint8Array(data) : new Uint8Array(data.byteLength)));
+          socket.send(JSON.stringify({ type: "audio", data: btoa(bytes) }));
+        }
+      }
+      meter.current?.style.setProperty("--voice-level", Math.min(1, amplitude * 5).toFixed(2));
+    };
+    setHasMicrophone(true);
+  }
+
+  async function enableMicrophone() {
+    const current = connection.current;
+    if (!current || current.stream || addingMic) return;
+    setAddingMic(true);
+    setError("");
+    let stream: MediaStream | undefined;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      await current.audio.resume();
+      await current.audio.audioWorklet.addModule("/voice-review-audio.js");
+      if (connection.current === current) attachMicrophone(current, stream);
+      else stream.getTracks().forEach((track) => track.stop());
+    } catch {
+      stream?.getTracks().forEach((track) => track.stop());
+      setError("Microphone access is unavailable. You can keep using the text input.");
+    } finally {
+      setAddingMic(false);
+    }
+  }
+
+  function pressMicrophone(event: React.PointerEvent<HTMLButtonElement> | React.KeyboardEvent<HTMLButtonElement>) {
+    if ("key" in event) {
+      if (![" ", "Enter"].includes(event.key) || event.repeat) return;
+      event.preventDefault();
+    } else {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
+    const current = connection.current;
+    if (current) {
+      readbackAttempt.current++;
+      stopPlayback(current);
+      setState("ready");
+      sendField("fieldInterrupt");
+    }
+    hold(true);
   }
 
   async function start(useMicrophone: boolean, initialMessage?: string) {
@@ -233,7 +304,7 @@ export function VoiceReview({
         return;
       }
       const socket = new WebSocket(url);
-      const current: Connection = { audio, socket, stream, playing: new Set(), playAt: 0 };
+      const current: Connection = { audio, socket, stream, playing: new Set(), workspaceActions: new Set(), playAt: 0 };
       connection.current = current;
       setHasMicrophone(Boolean(stream));
 
@@ -258,36 +329,7 @@ export function VoiceReview({
             setEntries((prior) => [...prior.slice(-39), { role: "reviewer", text: initialMessage }]);
             socket.send(JSON.stringify({ type: "text", text: initialMessage }));
           }
-          if (current.stream) {
-            const input = current.audio.createMediaStreamSource(current.stream);
-            const worklet = new AudioWorkletNode(current.audio, "review-microphone");
-            current.worklet = worklet;
-            input.connect(worklet);
-            worklet.connect(current.audio.destination);
-            worklet.port.onmessage = ({ data }: MessageEvent<ArrayBuffer>) => {
-              if (connection.current !== current || socket.readyState !== WebSocket.OPEN) return;
-              if (!current.stream?.getAudioTracks().some((track) => track.enabled)) return;
-              const samples = new Int16Array(data);
-              const energy = samples.reduce((total, sample) => total + (sample / 32768) ** 2, 0);
-              const amplitude = Math.sqrt(energy / samples.length);
-              const gate = microphoneGate.current;
-              const enabled = !fieldInspection || !gate.holdMode || gate.holding;
-              const level = enabled ? Math.min(1, amplitude * 5) : 0;
-              if (fieldInspection && enabled && amplitude > 0.025) {
-                if (performance.now() - lastSpeech.current > 220) measuredTurn.current = false;
-                lastSpeech.current = performance.now();
-                if (current.readback && gate.holdMode && gate.holding) {
-                  readbackAttempt.current++;
-                  stopPlayback(current);
-                  sendField("fieldInterrupt");
-                }
-              }
-              meter.current?.style.setProperty("--voice-level", level.toFixed(2));
-              if (socket.bufferedAmount > 16000) return;
-              const bytes = String.fromCharCode(...(enabled ? new Uint8Array(data) : new Uint8Array(data.byteLength)));
-              socket.send(JSON.stringify({ type: "audio", data: btoa(bytes) }));
-            };
-          }
+          if (current.stream && !current.worklet) attachMicrophone(current, current.stream);
         } else if (event.type === "transcript") {
           const append = activeTurn.current;
           activeTurn.current = true;
@@ -304,8 +346,9 @@ export function VoiceReview({
         } else if (event.type === "fieldReadbackInterrupted") {
           readbackAttempt.current++;
           stopPlayback(current);
+          setState("ready");
           setWorkspaceResult("Read-back interrupted. Read the updated report again before sending.");
-        } else if (event.type === "fieldReadback") {
+        } else if (event.type === "fieldReadback" || event.type === "fieldAnnouncement") {
           const readAttempt = ++readbackAttempt.current;
           stopPlayback(current);
           setEntries((prior) => [...prior.slice(-39), { role: "agent", text: event.text }]);
@@ -322,12 +365,15 @@ export function VoiceReview({
               if (current.readback !== source) return;
               current.readback = undefined;
               setState("ready");
-              sendField("fieldPlayed", { id: event.id, version: event.version });
+              if (event.type === "fieldReadback") sendField("fieldPlayed", { id: event.id, version: event.version });
             };
             source.start();
           })().catch(() => {
-            sendField("fieldInterrupt");
-            setError("Read-back audio could not play. Try again.");
+            if (connection.current !== current || readbackAttempt.current !== readAttempt) return;
+            if (event.type === "fieldReadback") {
+              sendField("fieldInterrupt");
+              setError("Read-back audio could not play. Try again.");
+            }
             setState("ready");
           });
         } else if (event.type === "audio") {
@@ -345,21 +391,24 @@ export function VoiceReview({
           if (event.type === "interrupted" && !current.readback) stopPlayback(current);
           activeTurn.current = false;
           if (current.playing.size === 0 && !current.readback) setState("ready");
+        } else if (event.type === "workspaceCancelled") {
+          if (current.workspaceActions.delete(event.id)) setWorkspaceResult("");
         } else if (event.type === "workspaceTool") {
+          current.workspaceActions.add(event.id);
           const handler = action.current;
-          if (event.name === "run_earth_engine") setWorkspaceResult("Running Earth Engine…");
+          if (event.name === "run_earth_engine" || event.name === "refresh_earth_evidence") setWorkspaceResult("Checking Earth Engine…");
           void (async () => {
             const result = handler
               ? await handler(event.name, event.args)
               : { error: "This action is unavailable in the current workspace." };
-            if (connection.current !== current) return;
+            if (connection.current !== current || !current.workspaceActions.delete(event.id)) return;
             const status = result.error ?? result.message;
             if (typeof status === "string") setWorkspaceResult(status);
             if (socket.readyState === WebSocket.OPEN) {
               socket.send(JSON.stringify({ type: "workspaceResult", id: event.id, result }));
             }
           })().catch(() => {
-            if (connection.current !== current) return;
+            if (connection.current !== current || !current.workspaceActions.delete(event.id)) return;
             const error = "The workspace action could not finish.";
             setWorkspaceResult(error);
             if (socket.readyState === WebSocket.OPEN) {
@@ -405,6 +454,13 @@ export function VoiceReview({
     setMessage("");
   }
 
+  useEffect(() => () => {
+    attempt.current += 1;
+    const current = connection.current;
+    connection.current = undefined;
+    if (current) stopConnection(current);
+  }, []);
+
   let signal = "idle";
   let status = gateway ? "Mic off" : "Voice unavailable";
   if (state === "connecting") {
@@ -414,16 +470,16 @@ export function VoiceReview({
     signal = "speaking";
     status = "VerdaTrace is speaking";
   } else if (state === "ready") {
-    if (hasMicrophone && !muted) signal = "listening";
-    status = hasMicrophone ? (muted ? "Mic muted" : "Listening") : "Text session";
+    if (hasMicrophone && !muted && (!holdMode || holding)) signal = "listening";
+    status = hasMicrophone ? (muted ? "Mic muted" : holdMode && !holding ? "Hold-to-talk ready" : "Listening") : "Text session";
   }
 
   return (
-    <section className="voice-review" id="voice-review" data-product={product} aria-label="Voice Review">
+    <section className="voice-review" id="voice-review" data-product={product} data-field={fieldInspection} aria-label={fieldInspection ? "Live field inspection" : "Voice Review"}>
       <div className="voice-review-bar">
         <div className="voice-review-identity">
           <span className="voice-review-icon"><AudioLines size={22} aria-hidden="true" /></span>
-          <div><h2>{fieldInspection ? "Live field inspection" : "Voice Review"}</h2><p>{fieldInspection ? "Ask what changed, dictate a field note, and hear it back before sending." : settings.description}</p></div>
+          <div><h2>{fieldInspection ? "Live field inspection" : "Voice Review"}</h2><p>{fieldInspection ? "Speak in English or हिन्दी. Switch languages as you go." : settings.description}</p></div>
         </div>
         <div className="voice-review-signal" data-signal={signal}>
           <span className="voice-review-wave" ref={meter} aria-hidden="true">
@@ -433,18 +489,19 @@ export function VoiceReview({
         </div>
         <div className="voice-review-controls">
           {state === "idle" || state === "connecting" ? (
-            <button type="button" aria-controls={panelId} disabled={!gateway || state === "connecting"} onClick={() => void start(true)}><Mic size={17} /> {state === "connecting" ? "Connecting…" : fieldInspection ? "Start field inspection" : "Start voice review"}</button>
+            <button className={fieldInspection ? "field-mic" : undefined} type="button" aria-controls={panelId} disabled={!gateway || state === "connecting"} onClick={() => void start(true)}><Mic size={18} /> {state === "connecting" ? "Connecting…" : fieldInspection ? "Start field inspection" : "Start voice review"}</button>
           ) : (
             <>
+              {fieldInspection && !hasMicrophone && <button type="button" className="field-mic" disabled={addingMic} onClick={() => void enableMicrophone()}><Mic size={18} /> {addingMic ? "Opening mic…" : "Turn on microphone"}</button>}
+              {fieldInspection && hasMicrophone && holdMode && <button className="field-mic" type="button" onPointerDown={pressMicrophone} onPointerUp={() => hold(false)} onPointerCancel={() => hold(false)} onLostPointerCapture={() => hold(false)} onKeyDown={pressMicrophone} onKeyUp={() => hold(false)} onBlur={() => hold(false)}><Mic size={18} /> {holding ? "Listening…" : "Hold to talk"}</button>}
+              {hasMicrophone && !holdMode && <button className={fieldInspection ? "field-mic" : undefined} type="button" onClick={toggleMute}>{muted ? <Mic size={18} /> : <MicOff size={18} />}{muted ? "Unmute" : "Mute"}</button>}
               {fieldInspection && hasMicrophone && <button type="button" className="voice-review-secondary" aria-pressed={holdMode} onClick={toggleHoldMode}>{holdMode ? "Use open mic" : "Use hold-to-talk"}</button>}
-              {fieldInspection && hasMicrophone && holdMode && <button type="button" onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); hold(true); }} onPointerUp={() => hold(false)} onPointerCancel={() => hold(false)} onLostPointerCapture={() => hold(false)} onKeyDown={(event) => { if ([" ", "Enter"].includes(event.key)) hold(true); }} onKeyUp={() => hold(false)} onBlur={() => hold(false)}><Mic size={17} /> {holding ? "Listening…" : "Hold to talk"}</button>}
-              {hasMicrophone && !holdMode && <button type="button" onClick={toggleMute}>{muted ? <Mic size={17} /> : <MicOff size={17} />}{muted ? "Unmute" : "Mute"}</button>}
-              <button className="voice-review-stop" type="button" onClick={end}><Square size={15} /> End review</button>
+              <button className="voice-review-stop" type="button" onClick={end}><Square size={15} /> End {fieldInspection ? "session" : "review"}</button>
             </>
           )}
-          <button className="voice-review-secondary" type="button" aria-expanded={expanded} aria-controls={panelId} onClick={() => setExpanded(!expanded)}>
+          {fieldInspection ? <a className="field-map-link" href="#earth-map-panel"><MapPinned size={16} /> View map</a> : <button className="voice-review-secondary" type="button" aria-expanded={expanded} aria-controls={panelId} onClick={() => setExpanded(!expanded)}>
             {expanded ? "Hide conversation" : "Open conversation"} <ChevronDown size={15} aria-hidden="true" />
-          </button>
+          </button>}
         </div>
       </div>
       {!expanded && workspaceResult && <p className="voice-review-notice" role="status">{workspaceResult}</p>}
@@ -454,7 +511,7 @@ export function VoiceReview({
             <h3>Conversation</h3>
             {latency !== undefined && <small title={fieldInspection ? "Estimated time from end of speech to first audio in this browser" : "From last transcript update to first audio"}>{latency} ms to audio</small>}
           </div>
-          <p>{settings.guidance}</p>
+          {!fieldInspection && <p>{settings.guidance}</p>}
           {!gateway && <p className="voice-review-warning">Live voice is unavailable on this deployment.</p>}
           {error && <p className="voice-review-warning" role="alert">{error}</p>}
           <div className="voice-review-log" ref={transcript} aria-label="Review transcript">
@@ -462,18 +519,18 @@ export function VoiceReview({
               <div key={index} className="voice-review-turn" data-role={entry.role}>
                 <strong>{entry.role === "agent" ? "VerdaTrace" : "You"}</strong><p>{entry.text}</p>
               </div>
-            )) : <p className="voice-review-empty">Start speaking or type a question to see the transcript here.</p>}
+            )) : <p className="voice-review-empty">{fieldInspection ? "Ask what changed at Karnapur, then dictate what you saw and where." : "Start speaking or type a question to see the transcript here."}</p>}
           </div>
           <div className="voice-review-questions">
-            {settings.prompts.map((prompt) => <button type="button" key={prompt} disabled={!gateway || state === "connecting"} onClick={() => sendText(prompt)}>{prompt}</button>)}
+            {(fieldInspection ? fieldPrompts : settings.prompts.map((question) => ({ label: question, question }))).map(({ label, question }) => <button type="button" key={question} disabled={!gateway || state === "connecting"} onClick={() => sendText(question)}>{label}</button>)}
           </div>
           <form onSubmit={submit}>
-            <input aria-label="Type a question" placeholder="Type a question" value={message} onChange={(event) => setMessage(event.target.value)} maxLength={600} disabled={!gateway} />
+            <input aria-label={fieldInspection ? "Type a question or observation" : "Type a question"} placeholder={fieldInspection ? "Type a question or observation" : "Type a question"} value={message} onChange={(event) => setMessage(event.target.value)} maxLength={600} disabled={!gateway} />
             <button type="submit" disabled={!gateway || state === "connecting" || !message.trim()} aria-label="Send question"><Send size={17} /></button>
           </form>
         </section>
         <section className="voice-review-panel voice-review-context" aria-label={settings.contextTitle}>
-          <div className="voice-review-panel-heading"><h3>{settings.contextTitle}</h3><ContextIcon size={18} aria-hidden="true" /></div>
+          {!fieldInspection && <div className="voice-review-panel-heading"><h3>{settings.contextTitle}</h3><ContextIcon size={18} aria-hidden="true" /></div>}
           {workspaceResult && <p className="voice-review-notice" role="status">{workspaceResult}</p>}
           {evidence ? (
             <>
@@ -484,7 +541,7 @@ export function VoiceReview({
               <p><a href={evidence.source} target="_blank" rel="noopener">Open official amendment <ExternalLink size={13} aria-hidden="true" /></a></p>
               <p>{evidence.retrieval}</p>
             </>
-          ) : <p>{settings.empty}</p>}
+          ) : !fieldInspection && <p>{settings.empty}</p>}
           {fieldInspection && <FieldInspectionDraft field={field} connected={state === "ready" || state === "speaking"} send={sendField} reset={() => {
             end();
             sessionStorage.removeItem("verdatrace-voice-review-id-earth");

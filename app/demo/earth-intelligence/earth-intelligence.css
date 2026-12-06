@@ -18,6 +18,51 @@
   --voice-accent: #b2e9f4; --voice-base: #1b2c43; --voice-panel: #243951;
   --voice-raised: #304b63; --voice-text: #f0f7fb; --voice-muted: #ccdbe9; --voice-border: #5a788f;
 }
+.earth-field-workspace {
+  display: grid;
+  grid-template-columns: minmax(330px, .9fr) minmax(0, 1.35fr);
+  align-items: start;
+  gap: 14px;
+}
+.earth-field-workspace .earth-scene { position: sticky; top: 90px; }
+.earth-field-workspace .earth-map { min-height: clamp(340px, 47dvh, 530px); }
+.earth-field-workspace .earth-inspector { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.earth-field-workspace .voice-review[data-field="true"] {
+  scroll-margin-top: 90px;
+  min-width: 0;
+  background: radial-gradient(ellipse at top left, #244960 0%, transparent 46%), #142339;
+}
+.earth-field-workspace .voice-review-bar { padding: clamp(14px, 2vw, 22px); gap: 12px; }
+.earth-field-workspace .voice-review-identity { flex-basis: 220px; }
+.earth-field-workspace .voice-review-identity h2 { font-size: clamp(1.28rem, 2vw, 1.6rem); letter-spacing: -.025em; }
+.earth-field-workspace .voice-review-controls { width: 100%; }
+.earth-field-workspace .voice-review-controls .field-mic {
+  flex: 1 1 auto;
+  min-height: 50px;
+  font-size: .96rem;
+  touch-action: none;
+  background: #a9e7ee;
+  color: #122c3d;
+}
+.earth-field-workspace .voice-review-grid { grid-template-columns: minmax(0, 1fr); }
+.earth-field-workspace .voice-review-log { height: clamp(115px, 19vh, 200px); }
+.earth-field-workspace .voice-review-context { border-inline-start: 0; }
+.earth-field-workspace .voice-review-log p { overflow-wrap: anywhere; }
+.field-map-link { display: none; align-items: center; gap: 6px; padding: 8px; color: #d2edf5; text-decoration: underline; text-underline-offset: .2em; }
+.earth-field-evidence {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid #d7e0eb;
+  padding: 10px 14px;
+  color: #354f68;
+  font-size: .8rem;
+}
+.earth-field-evidence :is(div, a) { display: inline-flex; align-items: center; gap: 6px; }
+.earth-field-evidence a { color: #214e7c; font-weight: 660; text-decoration: underline; text-underline-offset: .2em; }
+.earth-field-evidence p { width: 100%; margin: 0; color: #814512; }
 .earth-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(285px, 1fr); align-items: start; gap: 14px; margin-top: 14px; }
 .earth-scene, .earth-card { min-width: 0; border: 1px solid #c8d3e1; border-radius: 14px; background: #fff; box-shadow: 0 6px 22px #2139560a; }
 .earth-scene { scroll-margin-top: 90px; }
@@ -68,6 +113,12 @@
 @media (max-width: 920px) {
   .earth-grid { grid-template-columns: minmax(0, 1fr); }
 }
+@media (max-width: 800px) {
+  .earth-field-workspace, .earth-field-workspace .earth-inspector { grid-template-columns: minmax(0, 1fr); }
+  .earth-field-workspace .earth-scene { position: static; }
+  .earth-field-workspace .earth-map { min-height: clamp(280px, 49svh, 450px); }
+  .field-map-link { display: inline-flex; }
+}
 @media (prefers-reduced-motion: reduce) {
   .earth-spin { animation: none; }
 }
@@ -102,11 +153,19 @@
   .earth-watch-observations li { grid-template-columns: minmax(0,1fr); }
 }
 
-.field-draft { border-top: 1px solid #d4dfe2; margin-top: 1rem; padding-top: .85rem; }
+.field-draft-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.field-draft-heading h3, .field-draft-actions button { display: inline-flex; align-items: center; gap: 6px; }
+.field-draft-heading > span, .field-draft-preview small { color: var(--voice-accent); font-size: .77rem; }
+.field-draft-editor { margin-block: .6rem; font-size: .85rem; }
+.field-draft-editor summary { width: fit-content; color: var(--voice-accent); cursor: pointer; }
+.field-draft-editor :is(input, textarea, select):focus-visible { outline: 2px solid var(--voice-accent); outline-offset: 2px; }
+.field-draft .field-draft-preview, .field-draft .field-confirmation { display: grid; gap: 3px; margin-block: 8px; padding: 8px 10px; border: 1px solid var(--voice-border); border-radius: 8px; background: var(--voice-raised); color: var(--voice-text); overflow-wrap: anywhere; }
+.field-draft .field-confirmation { color: var(--voice-accent); }
 .field-draft label { display: grid; gap: .3rem; margin-block: .55rem; font-weight: 600; }
 .field-draft :is(input:not([type=checkbox]), textarea, select) { width: 100%; padding: .55rem; border: 1px solid #a8bbc1; border-radius: .4rem; background: #fff; color: #132820; font: inherit; }
 .field-draft-options, .field-draft-actions { display: flex; gap: .55rem; align-items: end; flex-wrap: wrap; }
 .field-draft-options label:first-child { display: flex; align-items: center; }
+.field-draft-options input[type="checkbox"] { flex: none; }
 .field-draft-options label:last-child { flex: 1 1 9rem; }
 .field-draft-actions button, .field-review button { border: 1px solid #176451; border-radius: .45rem; background: #e8f5ef; color: #154437; padding: .5rem .65rem; font: inherit; cursor: pointer; }
 .field-draft-actions button:disabled { opacity: .5; cursor: default; }

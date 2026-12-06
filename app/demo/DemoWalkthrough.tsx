@@ -1,12 +1,12 @@
 "use client";
 
-import { ArrowDown, Play } from "lucide-react";
+import { ArrowDown, ArrowUpRight, Mic, Play } from "lucide-react";
 import { useRef, useState } from "react";
 
 const videoUrl = "/media/demo/verdatrace-product-demo.mp4?v=end-to-end";
 const posterUrl = "/media/demo/verdatrace-demo-poster.webp?v=full-window";
 
-export function DemoWalkthrough() {
+export function DemoWalkthrough({ fieldInspection = false }: { fieldInspection?: boolean }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [started, setStarted] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -26,6 +26,7 @@ export function DemoWalkthrough() {
       <header className="demo-walkthrough-heading">
         <h1 id="demo-walkthrough-title">VerdaTrace product demo</h1>
         <p>From a clearance document to a field inspection draft.</p>
+        {fieldInspection && <a className="demo-field-launch" href="/demo/earth-intelligence#voice-review"><Mic size={17} /> Try the live field inspection <ArrowUpRight size={16} /></a>}
       </header>
       <div className="demo-walkthrough-stage">
         <video

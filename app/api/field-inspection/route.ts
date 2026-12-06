@@ -90,7 +90,11 @@ export async function POST(request: Request) {
       return reply({ draft: row?.draft, version: row?.version ?? 0, runId: row?.run_id });
     }
     if (data.action === "save") {
-      const evidence = await readFieldEvidence();
+      const previous = data.version > 0 ? await findFieldDraft(data.id, owner) : null;
+      if (data.version > 0 && (!previous || previous.version !== data.version || previous.run_id)) {
+        return fail("The draft changed. Reconnect to load its latest version.", 409);
+      }
+      const evidence = previous?.draft ?? await readFieldEvidence();
       const row = await saveFieldDraft(data.id, owner, data.version, { ...data.report, clearance: evidence.clearance, satellite: evidence.satellite });
       return row ? reply({ draft: row.draft, version: row.version }) : fail("The draft changed. Reconnect to load its latest version.", 409);
     }

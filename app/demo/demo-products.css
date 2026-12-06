@@ -1,4 +1,19 @@
 .product-demos, .voice-review { --review-green: #155039; --review-ink: #172d24; --review-border: #cddbd2; color: var(--review-ink); }
+.demo-field-launch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 10px;
+  padding: 7px 14px;
+  border-radius: 10px;
+  background: #b6e6dc;
+  color: #122d2a;
+  font-weight: 700;
+}
+.demo-field-launch:hover { background: #d2f2eb; }
+.demo-field-launch:focus-visible { outline: 2px solid #61caba; outline-offset: 3px; }
 .product-demos {
   background: radial-gradient(ellipse at 90% 0%, #deebe1, transparent 62%), #f5f8f4;
   padding: clamp(36px, 4vw, 52px) clamp(20px, 4vw, 56px) clamp(48px, 6vw, 88px);

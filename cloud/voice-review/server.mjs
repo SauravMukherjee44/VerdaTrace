@@ -137,6 +137,7 @@ sockets.on("connection", async (ws, context) => {
   let inputTranscript = "";
   let inputActive = false;
   let suppressAudio = false;
+  let fieldEvidence;
   const requests = new Map();
   const cancelledCalls = new Set();
   let session;
@@ -182,17 +183,28 @@ sockets.on("connection", async (ws, context) => {
     if (result?.error) send("error", { message: result.error });
   }).catch((error) => send("error", { message: error instanceof Error ? error.message : "The field action failed." }));
 
+  async function loadFieldEvidence() {
+    const response = await fetch(new URL("/api/field-inspection", context.origin), {
+      redirect: "error", signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) throw new Error("The published evidence could not be loaded.");
+    const { comparison, ...evidence } = await response.json();
+    if (comparison?.latest) evidence.mapAvailable = Boolean(comparison.tiles) && Date.parse(comparison.tileExpiresAt) > Date.now();
+    return evidence;
+  }
+
+  function getFieldEvidence() {
+    if (!fieldEvidence || Date.now() >= fieldEvidence.expiresAt) {
+      fieldEvidence = { expiresAt: Date.now() + 30_000, result: loadFieldEvidence() };
+      const cached = fieldEvidence;
+      void cached.result.catch(() => { if (fieldEvidence === cached) fieldEvidence = undefined; });
+    }
+    return fieldEvidence.result;
+  }
+
   async function runTool(call) {
     const args = call.args ?? {};
-    if (field && call.name === "get_earth_evidence") {
-      const response = await fetch(new URL("/api/field-inspection", context.origin), {
-        redirect: "error", signal: AbortSignal.timeout(5000),
-      });
-      if (!response.ok) return { error: "The published evidence could not be loaded." };
-      const { comparison, ...evidence } = await response.json();
-      if (comparison?.latest) evidence.mapAvailable = Boolean(comparison.tiles);
-      return evidence;
-    }
+    if (field && call.name === "get_earth_evidence") return getFieldEvidence();
     if (field && call.name === "save_field_observation") return field.save(args);
     if (field && call.name === "read_field_report") {
       suppressAudio = true;
@@ -217,10 +229,11 @@ sockets.on("connection", async (ws, context) => {
         const finish = (result) => {
           clearTimeout(timeout);
           requests.delete(id);
+          if (field && call.name === "refresh_earth_evidence") fieldEvidence = undefined;
           resolve(result);
         };
         const timeout = setTimeout(() => finish({ error: "The workspace action timed out." }), 90_000);
-        requests.set(id, { callId: call.id, finish });
+        requests.set(id, { id, callId: call.id, finish });
         send("workspaceTool", { id, name: call.name, args });
       });
     }
@@ -296,7 +309,7 @@ sockets.on("connection", async (ws, context) => {
         session.sendRealtimeInput({ audio: { data: input.data, mimeType: "audio/pcm;rate=16000" } });
       } else if (input.type === "text" && session && reviewId && typeof input.text === "string" && input.text.length <= 600) {
         field?.inputStarted();
-        if (field) void fieldAction(() => field.finishVoice(input.text));
+        field?.dirty();
         latestUserText = input.text;
         latestInputAt = performance.now();
         measured = false;
@@ -322,7 +335,8 @@ sockets.on("connection", async (ws, context) => {
     if (context.product === "earth" && claims.field === true && ticketSecret) {
       workspace = fieldWorkspace;
       field = createFieldSession({ origin: context.origin, secret: ticketSecret, officer: claims.officer,
-        officerExpires: claims.officerExpires, id: reviewId, auth, send });
+        officerExpires: claims.officerExpires, id: reviewId, auth, send, getEvidence: getFieldEvidence });
+      void getFieldEvidence();
       await field.load().catch(() => send("error", { message: "The saved inspection could not be loaded." }));
     }
     session = await ai.live.connect({
@@ -360,6 +374,7 @@ sockets.on("connection", async (ws, context) => {
               const finished = inputTranscript;
               inputActive = false;
               inputTranscript = "";
+              if (field.confirmationMatches(finished)) suppressAudio = true;
               void fieldAction(() => field.finishVoice(finished));
             }
           }
@@ -401,7 +416,10 @@ sockets.on("connection", async (ws, context) => {
           for (const id of message.toolCallCancellation?.ids ?? []) {
             if (field) cancelledCalls.add(id);
             for (const call of requests.values()) {
-              if (call.callId === id) call.finish({ error: "The conversation interrupted this action." });
+              if (call.callId === id) {
+                send("workspaceCancelled", { id: call.id });
+                call.finish({ error: "The conversation interrupted this action." });
+              }
             }
           }
           const calls = message.toolCall?.functionCalls;
