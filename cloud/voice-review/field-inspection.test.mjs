@@ -105,6 +105,15 @@ test("AlphaEarth attachments are versioned, read back and discarded on explicit 
   assert.equal(calls.filter((action) => action === "submit").length, 1);
 });
 
+test("English read-back names the annual AlphaEarth comparison and the pinned area", async (t) => {
+  const { field, events } = harness(t);
+  await field.save(report);
+  await field.attach({ snapshotId: "b".repeat(64), year: 2023, areaId: "K-151" });
+  await field.read();
+  const playback = events.findLast((event) => event.type === "fieldReadback");
+  assert.match(playback.text, /The 2023 AlphaEarth research comparison for area K-151 is attached for field verification/);
+});
+
 test("read-back expires and typed edits require a new read-back", async (t) => {
   const { field, events, calls } = harness(t);
   await field.save(report);
