@@ -5,127 +5,118 @@
 <h1 align="center">VerdaTrace</h1>
 
 <p align="center">
-  An AI-native workspace for turning environmental approvals, amendments, maps, images, and field records into current obligations, evidence gaps, spatial change, and inspection-ready action.
+  A voice-led workspace for environmental evidence and field inspections.
 </p>
 
-<p align="center">
-  <a href="https://verdatrace.com/"><strong>Explore the live MVP →</strong></a>
-</p>
+VerdaTrace helps forest officers and environmental reviewers answer three questions before a site visit. What does the current clearance require? What changed on the ground? What evidence should the team verify in person?
 
-<p align="center">
-  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white" />
-  <img alt="Next.js" src="https://img.shields.io/badge/Next.js-16-111111?logo=nextdotjs&logoColor=white" />
-  <img alt="MapLibre" src="https://img.shields.io/badge/MapLibre-GIS-396F8A" />
-  <img alt="Environmental intelligence" src="https://img.shields.io/badge/focus-environmental_intelligence-28634C" />
-  <img alt="Human reviewed" src="https://img.shields.io/badge/decisions-human--reviewed-C88B3A" />
-</p>
+The Build with Gemini prototype follows one case at **Karnapur Protected Forest, Patch 2, near Talcher, Odisha**. An officer asks what changed, dictates and corrects an observation, hears the saved report read back, and confirms that it should go for review. A separate reviewer can open the original evidence and record a decision.
+
+[Watch the recorded product walkthrough](public/media/demo/verdatrace-product-demo.mp4) · [Run locally](#run-locally) · [Research results](#alphaearth-research-pilot)
 
 > [!NOTE]
-> VerdaTrace is an MVP and a product demonstration. It helps teams organize and review evidence; it does not determine legal compliance, replace environmental experts, or make regulatory decisions.
+> Satellite changes are signals for field verification. Environmental and regulatory determinations require expert review.
 
-## Why VerdaTrace
+## Product workspaces
 
-Environmental commitments rarely live in one place. The current obligation may be split between an original approval, later amendments, maps, field imagery, and operational reports. VerdaTrace brings those records into one reviewable workspace so an expert can see what is active, what evidence is missing, where change needs attention, and what should happen next.
+Open the demo gallery at `/demo` in the local application.
 
-## Product surfaces
+| Workspace | Local route | What you can do |
+| --- | --- | --- |
+| Case Intelligence | `/demo/case-intelligence` | Ask which clearance condition applies, trace what an amendment changed, and turn missing evidence into an inspection action or GIS request. |
+| Spatial Evidence | `/demo/spatial-evidence` | Swipe between imagery dates, review nine Dynamic World land-cover classes, and check coverage and confidence within a validated GeoJSON or KML boundary. |
+| Earth Intelligence | `/demo/earth-intelligence` | Compare the latest usable image with a same-season baseline, inspect the measured-change layer, and follow the scheduled Karnapur parcel watchlist. |
+| Workflow Orchestrator | `/demo/workflows` | Inspect recorded workflow templates or follow a signed-in run through its steps, evidence, approval gate, and outcome. |
 
-| Surface | What it helps a reviewer do |
-| --- | --- |
-| **01 · Case Intelligence** | Extract source-cited obligations, resolve amendments, compare clauses, assess evidence coverage, and prepare inspection actions. |
-| **02 · Spatial Evidence** | Review satellite imagery and validated boundary analysis with land-cover evidence, confidence, provenance, and an explicit uncertainty state. |
-| **03 · Workflow Orchestrator** | Coordinate document, spatial, inspection, report, and approved-delivery steps through dependency-aware, human-reviewed workflows. |
-| **04 · AlphaEarth research preview** | Explore the future research direction for landscape similarity; this preview never presents uncalibrated research as a live result. |
+## Voice-led field inspection
 
-## What the MVP demonstrates
+![Earth Intelligence workspace showing the Karnapur change map and field inspection controls](public/media/products/earth-intelligence-workspace.jpg)
 
-- Clause-level citations and deterministic amendment/supersession relationships
-- A visual revision graph, evidence ledger, and human-editable inspection plan
-- Real satellite overview and validation-gated spatial analysis for Polygon or MultiPolygon GeoJSON/KML
-- Nine-class land-cover results with confidence, coverage, acquisition periods, provenance, and review signals when live spatial computation is configured
-- A recorded sample workflow that is clearly labelled as recorded, plus approval checkpoints before workspace changes, report finalization, or external delivery
-- Source-aware PDF reports and auditable agent events that distinguish completed work, review requests, and failures
+1. Open `/demo/earth-intelligence#voice-review` and start a field inspection. Ask what changed at Karnapur in English or Hindi. You can switch languages during the session, use hold-to-talk in noisy conditions, or type when the microphone is unavailable.
+2. Review the map, acquisition date, usable coverage, and clearance source. You can request a live refresh. When a check finds no newer usable scene, the workspace keeps the last usable date visible.
+3. Dictate an example observation such as “I saw exposed soil on the north side. Sorry, I mean the east boundary.” Check the corrected location in the draft. The report stores the officer’s observation and the satellite finding in separate fields.
+4. Listen to the saved draft read aloud. An edit or interrupted read-back requires a new playback. With Google sign-in, say the confirmation and its displayed two-digit code, or use the on-screen confirmation after playback. The backend queues one run for the confirmed draft version.
+5. Open the queued report as a designated reviewer and record an approval or rejection with a reason. The reviewer can see the same clearance citation and evidence snapshot attached by the officer.
 
-## Product boundaries
+## AlphaEarth research pilot
 
-VerdaTrace is deliberately designed to make uncertainty visible.
+Karnapur’s annual analysis fixes the comparison sites using 2021 data, then compares the parcel and the same three reference areas through 2024. The research view shows annual change, a selectable 60 m grid, and dated source imagery. An officer can attach a selected year and area to an inspection draft so the reviewer can reopen the same snapshot.
 
-- AI outputs are proposals for expert review, not legal or compliance conclusions.
-- Missing evidence is shown as missing; it is never silently converted into a finding of non-compliance.
-- Parcel-level statistics require a validated area boundary. An overview map is not presented as a verified project parcel.
-- The bundled workflow is a recorded sample. It never claims to have sent an email, uploaded to Drive, or run research computation when it has not.
-- Browser-only case and spatial uploads are processed in memory. Durable workflow uploads require an explicit signed-in workflow and are subject to the runtime's retention controls.
+On 6 December 2026, a single AI desk assessment reviewed six ranked matches with the method labels hidden. It rated **one of three matches useful for each method**. The useful match ranked first for AlphaEarth and third for the Dynamic World baseline. This is a small pilot. Its next validation step is review by field experts. [Read the benchmark data](public/research/karnapur-alphaearth-benchmark.json)
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  A["Approvals, amendments, maps & field records"] --> B["Multimodal extraction"]
-  B --> C["Schema & citation validation"]
-  C --> D["Revision resolver"]
-  D --> E["Evidence & spatial review"]
-  E --> F["Inspection planning"]
-  F --> G["Human approval"]
-  G --> H["Report or approved delivery"]
-
-  I["Validated GeoJSON / KML"] --> J["Geometry validation"]
-  J --> E
+  A["Clearance records and amendments"] --> C["VerdaTrace workspaces"]
+  B["Earth Engine imagery and parcel analysis"] --> C
+  M["Officer conversation"] --> V["Gemini Live gateway on Cloud Run"]
+  V --> C
+  C --> D["Versioned inspection draft"]
+  D --> E["Cloud Text-to-Speech read-back"]
+  E --> F["Officer confirmation"]
+  F --> G["Netlify workflow queue"]
+  G --> H["Separate reviewer decision"]
 ```
 
-The application pairs model-assisted interpretation with deterministic validation, typed actions, and explicit review gates. The aim is a more traceable decision process—not opaque automation.
+The web application uses Next.js, TypeScript, and MapLibre. Earth Engine computes satellite evidence from Sentinel-2 and Dynamic World, while Netlify Database stores inspection runs and decisions. Netlify Blobs serves the published AlphaEarth snapshots.
+
+An optional [ADK reviewer on Google Agent Runtime](cloud/field-reviewer/README.md) can look up published evidence and direct an authorized reviewer to the report. The browser prototype currently runs on Gemini Live with Vertex AI. Registration in a licensed Gemini Enterprise app is pending.
 
 ## Run locally
 
-**Prerequisite:** Node.js 22.13 or newer.
+Install **Node.js 22.13 or newer**. From the repository root, run:
 
 ```bash
-npm install
+npm ci
 cp .env.example .env.local
 npm run dev
 ```
 
-The bundled recorded demo and interface can be explored without external credentials. Live document analysis, spatial computation, identity, durable workflow execution, and integrations are optional server-side capabilities; configure only the services you need in `.env.local`. Never commit a populated environment file.
+Open `http://localhost:3000/demo` to explore the bundled examples and recorded workflow. The recorded review surfaces work without external service credentials.
 
-Run the acceptance suite:
+### Enable live capabilities
+
+Set server-side configuration in `.env.local` or the deployment environment. [See the configuration template](.env.example).
+
+| Capability | Configuration |
+| --- | --- |
+| Document analysis | Set `GEMINI_API_KEY` for live document processing. |
+| Live Spatial Evidence and Earth Intelligence | Register the Google Cloud project for Earth Engine. Configure the service account credentials and tile signing secret. The Netlify watchlist job checks every six hours and stores one observation per parcel and scene ID. |
+| Voice sessions | Deploy the [Cloud Run gateway](cloud/voice-review/README.md). Configure its allowed origins and the shared voice-ticket secret, then set `VERDATRACE_VOICE_URL` in the web app. |
+| Field reports and review | Enable `VERDATRACE_FIELD_INSPECTION=true`, enable Cloud Text-to-Speech in the gateway project, and set up Google OAuth, Netlify Database, and Async Workloads. Apply the [Netlify database migrations](netlify/database/migrations) with `npm run db:migrate` on the linked project. Set `VERDATRACE_FIELD_REVIEWERS` to a comma-separated list of designated reviewer emails. |
+| AlphaEarth research view | Set `VERDATRACE_ALPHAEARTH=true` in the Netlify environment after publishing a verified snapshot. |
+
+For Netlify runtime development, use `npm run dev:netlify`. For the Netlify production build, use `npm run build:netlify`.
+
+### Run the tests
 
 ```bash
 npm test
+node --test cloud/voice-review/field-inspection.test.mjs
 ```
 
-## Public demo data
+The first command builds the app and runs its acceptance tests. The second checks the field-inspection state machine, including read-back, confirmation, and interruption.
 
-The repository includes a clearly marked, synthetic GeoJSON boundary for the Screen 02 demonstration. It is **not** an official project boundary and must not be used for operational or regulatory decisions. The bundled case narrative refers only to publicly accessible government records listed below.
+### Rebuild the AlphaEarth snapshot
 
-- [May 2025 final approval](https://forestsclearance.nic.in/writereaddata/RO_Approved/051520251document-18.pdf)
-- [September 2025 amendment](https://forestsclearance.nic.in/writereaddata/AdditionalInformation/AddInfoSought/0_0_9114121512121IMOEFCC0000337514_1756881077629%282%29.pdf)
-- [Proposal record](https://forestsclearance.nic.in/viewreport_B.aspx?pid=FP%2FKA%2FROAD%2F7440%2F2014)
-
-## Privacy and security
-
-- Keep credentials in local or hosted environment configuration only; the repository contains empty placeholders in [`.env.example`](.env.example).
-- Do not use the public demo or its sample data for confidential project material.
-- Report a potential vulnerability privately using the contact route at [verdatrace.com/contact](https://verdatrace.com/contact), rather than opening a public issue.
-
-## Source availability
-
-Copyright © 2026 VerdaTrace. All rights reserved.
-
-This repository is public for product evaluation, research transparency, and portfolio review. It does not grant permission to copy, modify, redistribute, sublicense, or commercially use the source or brand assets. See [LICENSE.md](LICENSE.md) for details. Third-party libraries, services, imagery, and data remain governed by their own licenses and terms.
-
-### Live field inspection pilot
-
-Earth Intelligence can run a voice-led inspection for Karnapur Protected Forest in Odisha. Enable `VERDATRACE_FIELD_INSPECTION=true` after deploying the voice gateway and applying the field-inspection database migration. Configure existing Google OAuth for officers and place separate reviewer accounts in `VERDATRACE_FIELD_REVIEWERS`. Enable Cloud Text-to-Speech in the gateway project for exact spoken read-back, and verify that the asynchronous workflow runner is enabled. The field route uses the site's existing voice-ticket secret. Anonymous visitors can ask evidence questions and try drafting, while only Google-authenticated officers can submit.
-
-Start the microphone, ask what the latest usable image shows, and dictate an example field note with the map alongside the conversation. Use hold-to-talk in noisy conditions or type an observation if the mic is unavailable. Correct the location, then ask for a read-back. After playback, speak the confirmation and its two digits or use the confirmation button. The report links the saved note and its original dated evidence. A designated reviewer signs in separately to record a decision.
-
-The optional [ADK reviewer](cloud/field-reviewer/README.md) uses the same published evidence and links to the report review surface. Run the gateway confirmation tests with `node --test cloud/voice-review/field-inspection.test.mjs`.
-
-### AlphaEarth Karnapur research pilot
-
-The annual comparison uses the existing official Karnapur boundary and the public 2021–2024 AlphaEarth embeddings. The build writes an immutable snapshot, source thumbnails, and a blinded reference review pack locally. Build from the checkout with its Earth Engine service credentials, or run with a short-lived access token from an authorized Google Cloud account.
+Use authorized Earth Engine credentials for the fixed Karnapur pilot. The build writes the snapshot, source images, and blinded review pack locally.
 
 ```sh
 node scripts/alphaearth.mjs /tmp/verdatrace-alphaearth
 node scripts/alphaearth.mjs --publish /tmp/verdatrace-alphaearth
 ```
 
-Inspect `snapshot.json` and the images before publishing. The publish command uses the linked Netlify CLI session and moves the public pointer after it verifies and uploads the imagery and manifest. The site and voice gateway should be deployed before enabling `VERDATRACE_ALPHAEARTH=true` in Netlify. Hold the coordinator key separately from the review HTML and CSV. Label the results as research, and record actual reviewer decisions and sample sizes before making evaluation claims.
+Inspect `snapshot.json` and the images before publishing. The publish step uses the linked Netlify CLI session to upload the immutable snapshot and update the public pointer. Keep the coordinator key separate from the blinded pack.
+
+## Evidence sources and responsible use
+
+- **Karnapur, Odisha.** Patch 2 uses the GPS boundary filed with PARIVESH. [Forest clearance](https://forestsclearance.nic.in/writereaddata/RO_Approved/053020251document-4.pdf#page=1) · [Parcel record](https://forestsclearance.nic.in/PartIIReport_A.aspx?pid=FP%2FOR%2FMIN%2F155017%2F2022)
+- **Ballari, Karnataka.** Case Intelligence uses the Zeenath approach road clearance and amendment. Spatial Evidence uses a separately labeled synthetic boundary for the demo computation. [May 2025 approval](https://forestsclearance.nic.in/writereaddata/RO_Approved/051520251document-18.pdf) · [September 2025 amendment](https://forestsclearance.nic.in/writereaddata/AdditionalInformation/AddInfoSought/0_0_9114121512121IMOEFCC0000337514_1756881077629%282%29.pdf)
+- Keep credentials in server-side configuration and use public or synthetic records in demos. Report potential vulnerabilities privately through the [project contact page](https://verdatrace.com/contact).
+
+## Source availability
+
+Copyright © 2026 VerdaTrace. All rights reserved.
+
+This repository is public for product evaluation, research transparency, and portfolio review. See [LICENSE.md](LICENSE.md) for the terms that apply to the source and brand assets. Third-party libraries, services, imagery, and data remain subject to their respective licenses and terms.
