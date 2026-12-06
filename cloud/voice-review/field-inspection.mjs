@@ -2,6 +2,11 @@ import { createHmac, randomInt, randomUUID } from "node:crypto";
 
 const englishDigits = "zero one two three four five six seven eight nine".split(" ");
 const hindiDigits = "शून्य एक दो तीन चार पाँच छह सात आठ नौ".split(" ");
+const hindiLatinDigits = new Map([
+  ["shunya", 0], ["shoonya", 0], ["ek", 1], ["do", 2], ["teen", 3], ["tin", 3],
+  ["char", 4], ["chaar", 4], ["panch", 5], ["paanch", 5], ["chhe", 6], ["chhah", 6],
+  ["saat", 7], ["aath", 8], ["nau", 9],
+]);
 const confirmationWindowMs = 60_000;
 
 function normalized(text) {
@@ -11,26 +16,39 @@ function normalized(text) {
 }
 
 export function acceptsFieldConfirmation(text, challenge) {
-  const words = normalized(text).split(" ");
+  const phrase = normalized(text)
+    .replace(/^send this report for review code /u, "send this report for review ")
+    .replace(/^यह रिपोर्ट समीक्षा के लिए कोड (.+) के साथ भेजें$/u, "यह रिपोर्ट समीक्षा के लिए भेजें $1")
+    .replace(/^(ye|yeh|yah) report (samiksha|sameeksha) ke liye (code|kod) (.+) ke (sath|saath) (bheje|bhejen|bhejein)$/u,
+      "यह रिपोर्ट समीक्षा के लिए भेजें $4");
+  const words = phrase.split(" ");
   const value = words.map((word, index) => {
     if (index < words.length - 2) return word;
     const digit = englishDigits.indexOf(word);
     const hindi = hindiDigits.indexOf(word === "पांच" ? "पाँच" : word);
-    return digit >= 0 ? String(digit) : hindi >= 0 ? String(hindi) : word;
-  }).join(" ");
+    const latin = hindiLatinDigits.get(word);
+    return digit >= 0 ? String(digit) : hindi >= 0 ? String(hindi) : latin !== undefined ? String(latin) : word;
+  }).join(" ")
+    .replace(/^(ye|yeh|yah) report (samiksha|sameeksha) ke liye (bheje|bhejen|bhejein)(?= )/u,
+      "यह रिपोर्ट समीक्षा के लिए भेजें");
   return ["send this report for review", "यह रिपोर्ट समीक्षा के लिए भेजें",
     "रिपोर्ट समीक्षा के लिए भेजें", "इस रिपोर्ट को समीक्षा के लिए भेजें"].some((phrase) =>
     value === `${phrase} ${challenge}` || value === `${phrase} ${challenge.split("").join(" ")}`);
+}
+
+function confirmationSpeech(language, code) {
+  return language === "hi-IN" ? `यह रिपोर्ट समीक्षा के लिए कोड ${code} के साथ भेजें` : `Send this report for review, code ${code}`;
 }
 
 function reportSpeech(draft, challenge) {
   const date = draft.satellite?.latest?.date?.slice(0, 10);
   const coverage = draft.satellite?.pairedCoverage;
   const citation = draft.clearance?.clause;
+  const code = challenge?.split("").map((digit) => (draft.language === "hi-IN" ? hindiDigits : englishDigits)[Number(digit)]).join(" ");
   if (draft.language === "hi-IN") {
-    return `कर्णपुर संरक्षित वन की निरीक्षण रिपोर्ट। स्थान: ${draft.location}। ${draft.example ? "उदाहरण अवलोकन" : "अवलोकन"}: ${draft.observation}। ${date ? "उपग्रह चित्र की तारीख " + date + " है। तुलना की उपयोगी कवरेज " + Number(coverage).toFixed(1) + " प्रतिशत है।" : "रिपोर्ट में कोई उपयोगी उपग्रह तुलना उपलब्ध नहीं है।"} ${citation ? "वन स्वीकृति की शर्त " + citation + " रिपोर्ट में संलग्न है। " : ""}${challenge ? "भेजने के लिए कहें: यह रिपोर्ट समीक्षा के लिए भेजें " + challenge.split("").join(" ") + "।" : "रिपोर्ट भेजने के लिए Google से साइन इन करें।"}`;
+    return `कर्णपुर संरक्षित वन की निरीक्षण रिपोर्ट। स्थान: ${draft.location}। ${draft.example ? "उदाहरण अवलोकन" : "अवलोकन"}: ${draft.observation}। ${date ? "उपग्रह चित्र की तारीख " + date + " है। तुलना की उपयोगी कवरेज " + Number(coverage).toFixed(1) + " प्रतिशत है।" : "रिपोर्ट में कोई उपयोगी उपग्रह तुलना उपलब्ध नहीं है।"} ${citation ? "वन स्वीकृति का संदर्भ " + citation + " रिपोर्ट में संलग्न है। " : ""}${code ? "भेजने के लिए कहें: " + confirmationSpeech(draft.language, code) + "।" : "रिपोर्ट भेजने के लिए Google से साइन इन करें।"}`;
   }
-  return `Karnapur Protected Forest inspection report. Location: ${draft.location}. ${draft.example ? "Example observation" : "Field observation"}: ${draft.observation}. ${date ? "The satellite image is dated " + date + " with " + Number(coverage).toFixed(1) + " percent joint usable coverage." : "There is no usable satellite comparison attached to this draft."} ${citation ? "Forest clearance condition " + citation + " is linked in the report. " : ""}${challenge ? "To send, say: send this report for review " + challenge.split("").join(" ") + "." : "Sign in with Google to submit a report for review."}`;
+  return `Karnapur Protected Forest inspection report. Location: ${draft.location}. ${draft.example ? "Example observation" : "Field observation"}: ${draft.observation}. ${date ? "The satellite image is dated " + date + " with " + Number(coverage).toFixed(1) + " percent joint usable coverage." : "There is no usable satellite comparison attached to this draft."} ${citation ? "The forest clearance reference is " + citation + ". " : ""}${code ? "To send, say: " + confirmationSpeech(draft.language, code) + "." : "Sign in with Google to submit a report for review."}`;
 }
 
 export function createFieldSession({ origin, secret, officer, officerExpires, id, auth, send, getEvidence }) {
@@ -83,6 +101,7 @@ export function createFieldSession({ origin, secret, officer, officerExpires, id
       confirmation: confirmationReady && officer && readback ? {
         digits: readback.challenge.split("").join(" "),
         phrase: draft.language === "hi-IN" ? "यह रिपोर्ट समीक्षा के लिए भेजें" : "Send this report for review",
+        command: confirmationSpeech(draft.language, readback.challenge.split("").join(" ")),
       } : undefined,
     });
   }

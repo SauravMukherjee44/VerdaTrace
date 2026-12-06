@@ -32,7 +32,11 @@ test("confirmation requires the full localized request and matching digits", () 
   assert.equal(acceptsFieldConfirmation("Send this report for review, four two.", "42"), true);
   assert.equal(acceptsFieldConfirmation("यह रिपोर्ट समीक्षा के लिए भेजें ४२।", "42"), true);
   assert.equal(acceptsFieldConfirmation("यह रिपोर्ट समीक्षा के लिए भेजें चार दो।", "42"), true);
-  for (const phrase of ["send this report", "yes", "wait, send this report for review 42", "send this report for review 43", "send this report for review 42, actually wait"]) {
+  assert.equal(acceptsFieldConfirmation("Yeh report samiksha ke liye bhejein chaar do.", "42"), true);
+  assert.equal(acceptsFieldConfirmation("Send this report for review code 42.", "42"), true);
+  assert.equal(acceptsFieldConfirmation("यह रिपोर्ट समीक्षा के लिए कोड 42 के साथ भेजें।", "42"), true);
+  assert.equal(acceptsFieldConfirmation("Yeh report sameeksha ke liye code chaar do ke saath bhejein.", "42"), true);
+  for (const phrase of ["send this report", "yes", "wait, send this report for review 42", "send this report for review 43", "send this report for review 42, actually wait", "Yeh report samiksha ke liye bhejein chaar do, rukiye."]) {
     assert.equal(acceptsFieldConfirmation(phrase, "42"), false);
   }
 });
@@ -61,8 +65,7 @@ test("spoken confirmation requires a later completed turn", async (t) => {
   await field.read();
   const playback = events.findLast((event) => event.type === "fieldReadback");
   field.played(playback.id, playback.version);
-  const digits = playback.text.match(/(\d) (\d)\.$/).slice(1).join("");
-  const command = "send this report for review " + digits;
+  const command = events.findLast((event) => event.type === "fieldDraft").confirmation.command;
   assert.equal(await field.finishVoice(command), false);
   field.inputStarted();
   assert.equal(field.confirmationMatches(command), true);
@@ -91,12 +94,12 @@ test("read-back expires and typed edits require a new read-back", async (t) => {
 });
 
 test("an anonymous read-back uses published evidence and explains sign-in", async (t) => {
-  const getEvidence = async () => ({ clearance: { clause: "2" }, satellite: { latest: { date: "2026-12-02" }, pairedCoverage: 99.7 } });
+  const getEvidence = async () => ({ clearance: { clause: "Condition 2" }, satellite: { latest: { date: "2026-12-02" }, pairedCoverage: 99.7 } });
   const { field, events, calls } = harness(t, null, getEvidence);
   await field.save(report);
   await field.read();
   const playback = events.findLast((event) => event.type === "fieldReadback");
-  assert.match(playback.text, /2026-12-02.*99\.7 percent.*condition 2.*Sign in with Google/);
+  assert.match(playback.text, /2026-12-02.*99\.7 percent.*condition 2.*Sign in with Google/i);
   field.played(playback.id, playback.version);
   assert.equal(events.findLast((event) => event.type === "fieldDraft").confirmation, undefined);
   assert.deepEqual(calls, []);

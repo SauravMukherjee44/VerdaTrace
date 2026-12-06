@@ -21,7 +21,7 @@ export type FieldDraftState = {
   canConfirm: boolean;
   reading?: boolean;
   expiresAt?: number;
-  confirmation?: { phrase: string; digits: string };
+  confirmation?: { phrase: string; digits: string; command?: string };
 };
 
 const empty: Draft = { location: "", observation: "", language: "en-IN", example: true };
@@ -106,7 +106,7 @@ export function FieldInspectionDraft({ field, connected, send, reset }: {
       </div>
       {!field?.authenticated && <p><a href={signIn}>Sign in with Google</a> before dictating a report you want to submit.</p>}
       {expired && <p role="status">Confirmation expired. Ask to hear the report again.</p>}
-      {confirmation && <p className="field-confirmation" role="status">Say “{confirmation.phrase} {confirmation.digits}” or use Send for review.</p>}
+      {confirmation && <p className="field-confirmation" role="status">Say “{confirmation.command ?? `${confirmation.phrase} ${confirmation.digits}`}” or use Send for review.</p>}
     </>}
   </div>;
 }

@@ -183,6 +183,15 @@ sockets.on("connection", async (ws, context) => {
     if (result?.error) send("error", { message: result.error });
   }).catch((error) => send("error", { message: error instanceof Error ? error.message : "The field action failed." }));
 
+  function finishFieldUtterance() {
+    if (!field || !inputActive) return;
+    const spoken = inputTranscript;
+    inputActive = false;
+    inputTranscript = "";
+    if (field.confirmationMatches(spoken)) suppressAudio = true;
+    void fieldAction(() => field.finishVoice(spoken));
+  }
+
   async function loadFieldEvidence() {
     const response = await fetch(new URL("/api/field-inspection", context.origin), {
       redirect: "error", signal: AbortSignal.timeout(5000),
@@ -308,6 +317,8 @@ sockets.on("connection", async (ws, context) => {
       } else if (input.type === "audio" && session && reviewId && typeof input.data === "string" && input.data.length <= 32000) {
         session.sendRealtimeInput({ audio: { data: input.data, mimeType: "audio/pcm;rate=16000" } });
       } else if (input.type === "text" && session && reviewId && typeof input.text === "string" && input.text.length <= 600) {
+        inputActive = false;
+        inputTranscript = "";
         field?.inputStarted();
         field?.dirty();
         latestUserText = input.text;
@@ -370,14 +381,10 @@ sockets.on("connection", async (ws, context) => {
               suppressAudio = false;
             }
             inputTranscript = (inputTranscript + (content.inputTranscription.text ?? "")).slice(-900);
-            if (content.inputTranscription.finished) {
-              const finished = inputTranscript;
-              inputActive = false;
-              inputTranscript = "";
-              if (field.confirmationMatches(finished)) suppressAudio = true;
-              void fieldAction(() => field.finishVoice(finished));
-            }
           }
+          // Gemini can omit the transcription's finished flag. A completed
+          // generation is the next boundary after the full user utterance.
+          if (!content?.interrupted && (content?.inputTranscription?.finished || content?.generationComplete)) finishFieldUtterance();
           if (content?.inputTranscription?.text) {
             latestUserText = (latestUserText + content.inputTranscription.text).slice(-600);
             latestInputAt = performance.now();
@@ -385,6 +392,8 @@ sockets.on("connection", async (ws, context) => {
             send("transcript", { role: "reviewer", text: content.inputTranscription.text });
           }
           if (content?.interrupted) {
+            inputActive = false;
+            inputTranscript = "";
             field?.interrupt();
             if (pending && !pending.ready) {
               pending = undefined;
