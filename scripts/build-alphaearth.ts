@@ -1,27 +1,58 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { spawnSync } from "node:child_process";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { ALPHA_STORE, alphaSnapshotSchema, type AlphaSnapshot } from "../lib/alphaearth";
 import { buildAlphaEarthSnapshot, hashAlpha } from "../lib/alphaearth-engine";
 
-function upload(key: string, input: string) {
-  const cli = resolve("node_modules/netlify-cli/bin/run.js");
-  const result = spawnSync(process.execPath, [cli, "blobs:set", ALPHA_STORE, key, "--input", input, "--force"], { stdio: "inherit" });
-  if (result.status !== 0) throw new Error(`Netlify upload failed for ${key}.`);
+const run = promisify(execFile);
+const cli = resolve("node_modules/netlify-cli/bin/run.js");
+
+async function upload(key: string, input: string) {
+  try {
+    await run(process.execPath, [cli, "blobs:set", ALPHA_STORE, key, "--input", input, "--force"]);
+  } catch {
+    throw new Error(`Netlify upload failed for ${key}.`);
+  }
+}
+
+async function verifyArchive(snapshot: AlphaSnapshot) {
+  let raw;
+  try {
+    ({ stdout: raw } = await run(process.execPath, [cli, "blobs:get", ALPHA_STORE, `snapshots/${snapshot.id}`]));
+  } catch (error) {
+    const details = error as { stdout?: string; stderr?: string };
+    if ([details.stdout, details.stderr].some((output) => output?.includes("does not exist in store"))) return false;
+    throw new Error("Could not check the existing snapshot archive.");
+  }
+  const archived = alphaSnapshotSchema.parse(JSON.parse(raw));
+  if (JSON.stringify({ ...archived, computedAt: null }) !== JSON.stringify({ ...snapshot, computedAt: null })) {
+    throw new Error("A different manifest already uses this immutable snapshot ID.");
+  }
+  return true;
 }
 
 async function publish(output: string) {
   const manifest = resolve(output, "snapshot.json");
   const snapshot = alphaSnapshotSchema.parse(JSON.parse(await readFile(manifest, "utf8")));
-  const ids = new Set(snapshot.sites.flatMap((site) => site.years.flatMap(({ imagery }) => imagery ?? [])));
+  const ids = [...new Set(snapshot.sites.flatMap((site) => site.years.flatMap(({ imagery }) => imagery ?? [])))];
   for (const id of ids) {
     if (hashAlpha(await readFile(resolve(output, `${id}.png`))) !== id) throw new Error("A comparison image failed its integrity check.");
   }
-  for (const id of ids) upload(`images/${snapshot.id}/${id}`, resolve(output, `${id}.png`));
-  upload(`snapshots/${snapshot.id}`, manifest);
+  const archived = await verifyArchive(snapshot);
+  if (!archived) {
+    for (let i = 0; i < ids.length; i += 6) {
+      const uploadResults = await Promise.allSettled(ids.slice(i, i + 6).map((id) =>
+        upload(`images/${snapshot.id}/${id}`, resolve(output, `${id}.png`))));
+      const failed = uploadResults.find((result) => result.status === "rejected");
+      if (failed) throw failed.reason;
+      console.log(`Uploaded ${Math.min(i + 6, ids.length)}/${ids.length} source images.`);
+    }
+    await upload(`snapshots/${snapshot.id}`, manifest);
+  }
   const pointer = resolve(output, "published");
   await writeFile(pointer, snapshot.id);
-  upload("published", pointer);
+  await upload("published", pointer);
   console.log(`Published AlphaEarth snapshot ${snapshot.id}.`);
 }
 
