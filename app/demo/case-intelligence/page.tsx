@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { CanopyApp } from "../../CanopyApp";
 import "../demo-products.css";
+import "../product-workspaces.css";
 
 export const metadata: Metadata = { title: "Case Intelligence | VerdaTrace" };
 export const dynamic = "force-dynamic";

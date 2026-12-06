@@ -77,6 +77,7 @@ import { RevisionEvidenceGraph } from "./RevisionEvidenceGraph";
 import { SiteFooter, SiteHeader } from "./SiteHeader";
 import { SpatialWorkbench } from "./SpatialWorkbench";
 import { VoiceReview } from "./demo/VoiceReview";
+import { WorkspaceMasthead } from "./WorkspaceMasthead";
 import type {
   SpatialGeometryMetadata,
   SpatialInsight,
@@ -1272,31 +1273,21 @@ export function CanopyApp({
     <>
       <SiteHeader demoContext />
       <main className="demo-page">
-      <section className="demo-stage" id="case-intelligence">
-        <div className="demo-stage-heading">
-          <div>
-            <div className="demo-screen-tagline">
-              <Sparkles size={13} />
-              <span>Guided sandbox demo · Trace approvals into action</span>
-            </div>
-            <span>Zeenath approach road · Ballari, Karnataka</span>
-            <h1 className="workspace-product-title">Case Intelligence</h1>
-          </div>
-          <div className="demo-trust">
-            <span>
-              <ShieldCheck size={14} /> Legal verdicts disabled
-            </span>
-            <span>
-              <Fingerprint size={14} /> 100% source-linked demo
-            </span>
-          </div>
-        </div>
+      <section className="demo-stage case-product" id="case-intelligence">
+        <WorkspaceMasthead product="case" title="Case Intelligence" context="Zeenath approach road · Ballari, Karnataka"
+          description="Find the clearance condition in force, trace what changed, and open the cited source.">
+          <button type="button" onClick={() => {
+            navigateWorkspaceTab("ledger");
+            document.getElementById("case-workspace-tabs")?.scrollIntoView({ block: "start" });
+          }}><ClipboardCheck size={16} /> Review obligations</button>
+          <a href="#voice-review"><Sparkles size={16} /> Voice review</a>
+        </WorkspaceMasthead>
 
         <div className="demo-mac-window demo-case-window">
           <MacWindowBar
-            product="VerdaTrace · Case Intelligence"
-            path="verdatrace.com/demo/case-intelligence"
-            status="Live workspace"
+            product="Case files"
+            path="Zeenath approach road"
+            status="Public case"
             onUpload={() => setUploadOpen(true)}
             onExport={() => void exportReport()}
             isExporting={isExporting}
@@ -1315,9 +1306,10 @@ export function CanopyApp({
                 </span>
               </div>
             </div>
-            <nav aria-label="Case workspace sections">
+            <nav id="case-workspace-tabs" aria-label="Case workspace sections">
               <button
                 data-tour-tab="overview"
+                aria-pressed={tab === "overview"}
                 className={tab === "overview" ? "active" : ""}
                 onClick={() => navigateWorkspaceTab("overview")}
               >
@@ -1325,6 +1317,7 @@ export function CanopyApp({
               </button>
               <button
                 data-tour-tab="agent"
+                aria-pressed={tab === "agent"}
                 className={`agent-nav ${tab === "agent" ? "active" : ""}`}
                 onClick={() => navigateWorkspaceTab("agent")}
               >
@@ -1337,6 +1330,7 @@ export function CanopyApp({
               </button>
               <button
                 data-tour-tab="ledger"
+                aria-pressed={tab === "ledger"}
                 className={tab === "ledger" ? "active" : ""}
                 onClick={() => navigateWorkspaceTab("ledger")}
               >
@@ -1345,6 +1339,7 @@ export function CanopyApp({
               </button>
               <button
                 data-tour-tab="revisions"
+                aria-pressed={tab === "revisions"}
                 className={tab === "revisions" ? "active" : ""}
                 onClick={() => navigateWorkspaceTab("revisions")}
               >
@@ -1353,6 +1348,7 @@ export function CanopyApp({
               </button>
               <button
                 data-tour-tab="inspection"
+                aria-pressed={tab === "inspection"}
                 className={tab === "inspection" ? "active" : ""}
                 onClick={() => navigateWorkspaceTab("inspection")}
               >
@@ -1361,6 +1357,7 @@ export function CanopyApp({
               </button>
               <button
                 data-tour-tab="documents"
+                aria-pressed={tab === "documents"}
                 className={tab === "documents" ? "active" : ""}
                 onClick={() => navigateWorkspaceTab("documents")}
               >

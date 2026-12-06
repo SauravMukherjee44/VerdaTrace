@@ -57,6 +57,7 @@ import {
   type WorkflowStepRun,
 } from "@/lib/workflow";
 import { VoiceReview, type WorkspaceVoiceAction } from "./demo/VoiceReview";
+import { WorkspaceMasthead } from "./WorkspaceMasthead";
 import { workflowRunLimits } from "@/lib/usage-limits";
 import { EARTH_DRAFT_STORAGE, earthInspectionDraftSchema, earthParcel } from "@/lib/earth-intelligence";
 
@@ -678,17 +679,12 @@ export function WorkflowOrchestrator({
 
   return (
     <section className="workflow-section" id="workflow-orchestrator">
-      <div className="workflow-section-heading">
-        <div>
-          <a className="workflow-back" href="/demo">VerdaTrace products</a>
-          <h1 className="workspace-product-title">Workflow Orchestrator</h1>
-          <p>Build a review from documents and spatial evidence. Inspect each result and record approvals before acting.</p>
-        </div>
-        <div className="workflow-heading-actions">
+      <WorkspaceMasthead product="workflow" title="Workflow Orchestrator" context={selectedRun.projectName}
+        description="Follow a review from document intake to inspection. Open each result and see where human approval is required.">
           <a href="#workflow-editor"><Settings2 size={16} aria-hidden="true" /> Configure a run</a>
+          <a href="#workflow-run-timeline">Run timeline</a>
           <button type="button" disabled={tourIndex !== null} onClick={() => setTourIndex(0)}><CircleHelp size={16} aria-hidden="true" /> Guided tour</button>
-        </div>
-      </div>
+      </WorkspaceMasthead>
 
       <div className="workflow-window">
         <header className="workflow-titlebar">
@@ -709,7 +705,7 @@ export function WorkflowOrchestrator({
         <VoiceReview gateway={voiceGateway} product="workflow" onWorkspaceAction={actOnWorkflow} requiresTicket={voiceRequiresTicket} />
 
         <div className="workflow-layout">
-          <section className="workflow-main" aria-label="Workflow timeline" data-workflow-tour="timeline">
+          <section className="workflow-main" id="workflow-run-timeline" aria-label="Workflow timeline" data-workflow-tour="timeline">
             <header className="workflow-run-header">
               <div>
                 <span>{selectedRun.source === "recorded_sample" ? "Recorded sample run" : "User workflow"}</span>
@@ -774,7 +770,12 @@ export function WorkflowOrchestrator({
                       title={step.label}
                       aria-label={`${step.label}, ${formatStatus(step.status)}`}
                       aria-pressed={isSelected}
-                      onClick={() => selectStep(step)}
+                      onClick={(event) => {
+                        selectStep(step);
+                        if (event.detail > 0 && window.matchMedia("(max-width: 960px)").matches) {
+                          document.getElementById("workflow-step-inspector")?.scrollIntoView({ block: "start" });
+                        }
+                      }}
                       onKeyDown={(event: KeyboardEvent<HTMLButtonElement>) => {
                         if (!["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp"].includes(event.key)) return;
                         event.preventDefault();
@@ -817,6 +818,7 @@ export function WorkflowOrchestrator({
                     <i /> {formatStatus(selectedStep.status)}
                   </strong>
                 </header>
+                <a className="workflow-inspector-back" href="#workflow-run-timeline">Back to run timeline</a>
                 <div className="workflow-inspector-title">
                   {(() => {
                     const Icon = stepIcon[selectedStep.kind];

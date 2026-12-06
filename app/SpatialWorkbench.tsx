@@ -59,6 +59,7 @@ import {
 } from "@/lib/spatial";
 import { parseSpatialFile } from "./spatial-geometry";
 import { VoiceReview, type WorkspaceVoiceAction } from "./demo/VoiceReview";
+import { WorkspaceMasthead } from "./WorkspaceMasthead";
 
 type LayerMode = "satellite" | "land_cover";
 type CompareMode = "baseline" | "swipe" | "current";
@@ -1031,21 +1032,14 @@ export function SpatialWorkbench({
   };
 
   return (
-    <section className="spatial-stage" id="spatial-intelligence">
-      <header className="spatial-stage-heading">
-        <div>
-          <div className="demo-screen-tagline">
-            <Sparkles size={13} />
-            <span>Interactive sandbox demo · Explore measured spatial change</span>
-          </div>
-          <span>Screen 02 · Live spatial evidence</span>
-          <h1 className="workspace-product-title">Spatial Evidence</h1>
-          <p>
-            Inspect real imagery now. Upload verified parcel geometry to run a
-            nine-class Dynamic World comparison through Earth Engine.
-          </p>
-          <a className="earth-launch-link" href="/demo/earth-intelligence">Open Earth Intelligence <ArrowRight size={16} aria-hidden="true" /></a>
-        </div>
+    <section className="spatial-stage spatial-product" id="spatial-intelligence">
+      <WorkspaceMasthead product="spatial" title="Spatial Evidence" context="Earth Engine · Land-cover comparison"
+        description="Compare two years of imagery inside a verified boundary and inspect the nine Dynamic World land-cover classes.">
+        <a href="#spatial-comparison"><Layers3 size={16} /> Open comparison map</a>
+        <a href="#spatial-settings"><SlidersHorizontal size={16} /> Analysis settings</a>
+        <a href="/demo/earth-intelligence">Earth Intelligence <ArrowRight size={16} aria-hidden="true" /></a>
+      </WorkspaceMasthead>
+      <div className="spatial-product-status">
         <div className={`spatial-service-state state-${uploadPhase}`}>
           <Activity size={15} />
           <span>
@@ -1071,7 +1065,8 @@ export function SpatialWorkbench({
             </small>
           </span>
         </div>
-      </header>
+        <a href="#spatial-inspector">Comparison results <ArrowRight size={15} /></a>
+      </div>
 
       <div
         className={`spatial-shell ${railCollapsed ? "rail-collapsed" : ""} ${inspectorCollapsed ? "inspector-collapsed" : ""}`}
@@ -1120,7 +1115,7 @@ export function SpatialWorkbench({
         <VoiceReview gateway={voiceGateway} product="spatial" onWorkspaceAction={actOnMap} requiresTicket={voiceRequiresTicket} />
 
         <div className="spatial-workbench">
-          <aside className="spatial-rail">
+          <aside className="spatial-rail" id="spatial-settings" aria-label="Analysis settings">
             <button
               className="spatial-collapse-control"
               onClick={() => setRailCollapsed((value) => !value)}
@@ -1152,6 +1147,7 @@ export function SpatialWorkbench({
               <div className="spatial-layer-switch">
                 <button
                   className={layerMode === "satellite" ? "active" : ""}
+                  aria-pressed={layerMode === "satellite"}
                   onClick={() => setLayerMode("satellite")}
                 >
                   <Satellite size={15} />
@@ -1166,6 +1162,7 @@ export function SpatialWorkbench({
                 </button>
                 <button
                   className={hasAnnualTiles && layerMode === "land_cover" ? "active" : ""}
+                  aria-pressed={hasAnnualTiles && layerMode === "land_cover"}
                   disabled={!hasAnnualTiles && (!geometry || quotaExhausted || uploadPhase === "processing")}
                   onClick={() => {
                     if (hasAnnualTiles) setLayerMode("land_cover");
@@ -1322,7 +1319,7 @@ export function SpatialWorkbench({
             </div>
           </aside>
 
-          <section ref={mapPanel} className={`spatial-map-panel${mapExpanded ? " is-expanded" : ""}`} aria-label="Spatial comparison map">
+          <section id="spatial-comparison" ref={mapPanel} className={`spatial-map-panel${mapExpanded ? " is-expanded" : ""}`} aria-label="Spatial comparison map">
             <div className="spatial-map-toolbar">
               <div className="spatial-map-tools">
                 <button aria-label="Zoom in" onClick={() => baselineMap.current?.zoomIn()}>
@@ -1557,7 +1554,7 @@ export function SpatialWorkbench({
             </div>
           </section>
 
-          <aside className="spatial-inspector" id="spatial-inspector">
+          <aside className="spatial-inspector" id="spatial-inspector" aria-label="Comparison results">
             <button
               className="spatial-inspector-collapse"
               onClick={() => setInspectorCollapsed((value) => !value)}

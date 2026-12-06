@@ -98,11 +98,10 @@ test("renders Voice Review and the public case on the Case Intelligence route", 
   assert.match(html, /Start voice review/);
   assert.match(html, /Active obligations/);
   assert.match(html, /Priority evidence gaps/);
-  assert.match(html, /VerdaTrace · Case Intelligence/);
+  assert.match(html, /Case files/);
+  assert.match(html, /workspace-masthead/);
+  assert.match(html, /atmosphere%2Fglasshouse\.webp|\/media\/atmosphere\/glasshouse\.webp/);
   assert.doesNotMatch(html, /VerdaTrace · Spatial Workbench|Recorded sample run/);
-  assert.match(html, /is-close/);
-  assert.match(html, /is-minimize/);
-  assert.match(html, /is-expand/);
   assert.match(html, /FP\/KA\/ROAD\/7440\/2014/);
   assert.match(html, /September 2025/);
   assert.match(html, /Revision graph/);
