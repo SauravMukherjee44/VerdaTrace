@@ -20,7 +20,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ refe
     const snapshot = await readAlphaSnapshot(id ?? undefined);
     if (!snapshot) return NextResponse.json({ error: "No comparison snapshot is available." }, { status: 404 });
     const immutablePath = parts.length > 0;
-    const headers = immutablePath
+    const headers: Record<string, string> = immutablePath
       ? { "cache-control": "public, max-age=31536000, immutable" }
       : { "cache-control": "no-store", "netlify-cdn-cache-control": "no-store" };
     if (!image) return NextResponse.json(snapshot, { headers: { ...headers, etag: `"${snapshot.id}"` } });
