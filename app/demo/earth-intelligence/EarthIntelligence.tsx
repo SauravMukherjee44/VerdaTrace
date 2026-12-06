@@ -35,6 +35,7 @@ function EarthMap({ result, view, onRefresh, refreshing }: { result: EarthResult
       map = new maplibre.Map({
         container: mapElement,
         bounds,
+        attributionControl: false,
         fitBoundsOptions: { padding: 45, maxZoom: 15.5 },
         style: {
           version: 8,
@@ -111,6 +112,10 @@ function EarthMap({ result, view, onRefresh, refreshing }: { result: EarthResult
         <span><i className="earth-overlap" /> Both signals</span>
       </div>
     )}
+    <p className="earth-map-credits">
+      <a href="https://maplibre.org/">MapLibre</a> · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>
+      {result?.tiles && ` · ${DYNAMIC_WORLD_ATTRIBUTION}`}
+    </p>
   </>;
 }
 
