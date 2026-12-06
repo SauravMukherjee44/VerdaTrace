@@ -266,6 +266,10 @@ test("renders the research and contact surfaces", async () => {
   assert.match(researchHtml, /92,062\.85 ha/);
   assert.match(researchHtml, /9 of 16 cases/);
   assert.match(researchHtml, /Prototype evidence and pilot measures/);
+  assert.match(researchHtml, /id="alphaearth-benchmark"/);
+  assert.match(researchHtml, /Both rankings surfaced one useful reference/);
+  assert.match(researchHtml, /One AI visual assessment/);
+  assert.match(researchHtml, /karnapur-alphaearth-benchmark\.json/);
   assert.doesNotMatch(researchHtml, /cc-research-hero-banner/);
   assert.match(researchHtml, /Case Intelligence method/);
   assert.doesNotMatch(researchHtml, /Gemini/i);

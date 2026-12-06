@@ -26,6 +26,7 @@ import {
   benchmark,
 } from "@/lib/demo-data";
 import { ResearchHeroScene } from "./ResearchHeroScene";
+import { AlphaEarthBenchmark } from "./AlphaEarthBenchmark";
 
 export const metadata: Metadata = {
   title: "Research — VerdaTrace",
@@ -431,8 +432,8 @@ export default function ResearchPage() {
           <h2>How spatial observations become review-ready evidence.</h2>
           <p className="lead">
             Both spatial products begin with verified project geometry. One
-            measures interpretable land-cover change; the other is a calibrated
-            research track for finding comparable landscapes and unusual
+            measures interpretable land-cover change. The other is a research
+            pilot for finding comparable landscapes and unusual
             change. Neither converts a remote observation into a legal or
             ecological conclusion.
           </p>
@@ -461,8 +462,9 @@ export default function ResearchPage() {
               <h3>AlphaEarth Similarity Intelligence</h3>
               <p>
                 Annual parcel representations for comparable-site retrieval,
-                historical deviation, and expert-calibrated anomaly ranking.
+                historical deviation, and inspection leads.
               </p>
+              <a href="#alphaearth-benchmark">See the Karnapur benchmark</a>
               {process.env.VERDATRACE_ALPHAEARTH === "true" && <Link href="/demo/earth-intelligence#alphaearth-comparison">Open the Karnapur research pilot</Link>}
             </article>
           </div>
@@ -583,17 +585,17 @@ export default function ResearchPage() {
                 <li>
                   <b>04</b>
                   <div>
-                    <strong>Calibrate before showing risk</strong>
+                  <strong>Review candidate matches</strong>
                     <p>
-                      Experts label useful and misleading matches, validate
-                      thresholds, and review the underlying imagery before any
-                      anomaly becomes an inspection signal.
+                      A blinded desk assessment rates visual comparability from
+                      source imagery. Independent expert ratings and field
+                      checks are future calibration steps.
                     </p>
                   </div>
                 </li>
               </ol>
               <footer>
-                <strong>Planned result</strong>
+                <strong>Pilot result</strong>
                 <span>
                   Comparable sites · similarity ranking · historical deviation
                   · calibration state
@@ -601,6 +603,7 @@ export default function ResearchPage() {
               </footer>
             </article>
           </div>
+          <AlphaEarthBenchmark />
         </div>
       </section>
 

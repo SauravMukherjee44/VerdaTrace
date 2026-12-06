@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "reviewDate": "2026-12-06",
+  "parcel": "Karnapur Protected Forest · Patch 2",
+  "baselineYear": 2021,
+  "candidateCount": 48,
+  "eligibleCount": 34,
+  "snapshotId": "7f2a3c06877d88b11f736a1b1dbc35fe8f44c7dea84f02cc2ab310a4dd4ba366",
+  "targetImagerySha256": "c82f8ffd29685e33f84d8c8bc979843e4876363bf3f0e331cab451e469fee8af",
+  "blindedRatingsSha256": "2470c28803790f89e9460f3de9771678d270edff9d60c74272ceca2698d78755",
+  "review": {
+    "cases": 6,
+    "assessments": 1,
+    "kind": "One AI visual desk assessment with method labels hidden",
+    "rubric": {
+      "useful": "Comparable visible cover mix and patch arrangement within the footprint, with no dominant mismatch.",
+      "borderline": "Some cover or texture matches, with a material difference in arrangement or insufficient visual detail.",
+      "unsuitable": "A clearly different dominant cover pattern or parcel structure."
+    }
+  },
+  "rankings": [
+    {
+      "method": "AlphaEarth",
+      "rankingRule": "Cosine similarity of normalized parcel-average annual embeddings",
+      "matches": [
+        {
+          "site": "Site F",
+          "rating": "useful",
+          "reason": "Dark clumps and lighter open areas form an irregular mosaic at a similar scale, with a larger dark patch in the south.",
+          "rank": 1,
+          "referenceId": "reference-41",
+          "imagerySha256": "227fdbbc1c8d53dcb51eed1bc52675551976d40a8101656efd5cacd2ab89060b"
+        },
+        {
+          "site": "Site A",
+          "rating": "borderline",
+          "reason": "The light and dark cover mix is similar, but stronger angular boundaries and a distinct corridor break up the parcel.",
+          "rank": 2,
+          "referenceId": "reference-28",
+          "imagerySha256": "0413f46dae06df5c1cfd2e3d5c3a48bf1470f180c9522942e056b7eaa1645052"
+        },
+        {
+          "site": "Site E",
+          "rating": "borderline",
+          "reason": "The broad mix is similar, but a continuous dark northern band and an adjacent straight corridor make the layout distinct.",
+          "rank": 3,
+          "referenceId": "reference-37",
+          "imagerySha256": "3640d32c98164362c17b015753c1b0b922e7aa65da13019bd654ce11a67c5bb7"
+        }
+      ]
+    },
+    {
+      "method": "Dynamic World",
+      "rankingRule": "Euclidean distance between the nine mean land-cover class probabilities",
+      "matches": [
+        {
+          "site": "Site D",
+          "rating": "unsuitable",
+          "reason": "Small rectangular plots form a regular grid across much of the footprint, unlike the target’s irregular patches.",
+          "rank": 1,
+          "referenceId": "reference-02",
+          "imagerySha256": "c23324f23bbc74d2cd64fbd6f095dd519ca810f1b43b96de1f98d6e54860da2b"
+        },
+        {
+          "site": "Site B",
+          "rating": "borderline",
+          "reason": "The low-contrast image shows fewer distinct patches. The visible cover mix is plausible, but the pattern is harder to verify.",
+          "rank": 2,
+          "referenceId": "reference-22",
+          "imagerySha256": "1477e9794b2d56743b5543c6aaaab7295f3353e739800776c3d32a89b044c24b"
+        },
+        {
+          "site": "Site C",
+          "rating": "useful",
+          "reason": "Irregular darker patches are interspersed with lighter ground at a similar scale, although a darker strip is more continuous.",
+          "rank": 3,
+          "referenceId": "reference-32",
+          "imagerySha256": "2e79f8531f6c728147ecda4fd620e6d763899a82164fa1d81e1cfc7cdf38b804"
+        }
+      ]
+    }
+  ]
+}
