@@ -5,6 +5,7 @@ from uuid import UUID
 
 import requests
 from google.adk.agents import Agent
+from google.adk.models import Gemini
 from google.adk.tools import ToolContext
 from google.auth.transport.requests import Request
 from google.oauth2 import id_token
@@ -58,7 +59,10 @@ def get_inspection_status(run_id: str, tool_context: ToolContext) -> dict:
 
 root_agent = Agent(
     name="verdatrace_field_reviewer",
-    model=os.getenv("VERDATRACE_REVIEWER_MODEL", "gemini-2.5-flash"),
+    model=Gemini(
+        model=os.getenv("VERDATRACE_REVIEWER_MODEL", "gemini-3.5-flash"),
+        client_kwargs={"enterprise": True, "location": "global"},
+    ),
     description="Review the published Karnapur clearance and parcel evidence and open a field inspection for human approval.",
     instruction=(
         "Review Karnapur Protected Forest near Talcher, Odisha. Use get_karnapur_evidence before "
