@@ -10,7 +10,7 @@ import "./demo-products.css";
 
 export const metadata: Metadata = {
   title: "Product Demos | VerdaTrace",
-  description: "Watch the two-minute VerdaTrace walkthrough and explore the four live product demos.",
+  description: "Watch the voice-first VerdaTrace walkthrough and explore the four live product demos.",
 };
 
 export default function DemoPage() {

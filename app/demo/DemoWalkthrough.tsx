@@ -4,8 +4,8 @@ import { ArrowDown, ArrowUpRight, Play } from "lucide-react";
 import { useRef, useState } from "react";
 import { VoiceWaveform } from "../VoiceWaveform";
 
-const videoUrl = "/media/demo/verdatrace-product-demo.mp4?v=end-to-end";
-const posterUrl = "/media/demo/verdatrace-demo-poster.webp?v=full-window";
+const videoUrl = "/media/demo/verdatrace-product-demo.mp4?v=voice-first";
+const posterUrl = "/media/demo/verdatrace-demo-poster.webp?v=voice-first";
 
 export function DemoWalkthrough({ fieldInspection = false }: { fieldInspection?: boolean }) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -26,7 +26,7 @@ export function DemoWalkthrough({ fieldInspection = false }: { fieldInspection?:
     <section className="demo-walkthrough" aria-labelledby="demo-walkthrough-title">
       <header className="demo-walkthrough-heading">
         <h1 id="demo-walkthrough-title">VerdaTrace product demo</h1>
-        <p>From a clearance document to a field inspection draft.</p>
+        <p>From a clearance document to a voice-led inspection and reviewer approval.</p>
         {fieldInspection && <a className="demo-field-launch" href="/demo/earth-intelligence#voice-review"><VoiceWaveform signal="preview" /> Try the live field inspection <ArrowUpRight size={16} /></a>}
       </header>
       <div className="demo-walkthrough-stage">
@@ -41,8 +41,8 @@ export function DemoWalkthrough({ fieldInspection = false }: { fieldInspection?:
           poster={posterUrl}
           src={videoUrl}
           tabIndex={started ? 0 : -1}
-          width={1920}
-          height={1080}
+          width={2304}
+          height={1220}
           onError={() => setFailed(true)}
         />
         {!started && (
@@ -50,7 +50,7 @@ export function DemoWalkthrough({ fieldInspection = false }: { fieldInspection?:
             <span className="demo-walkthrough-play-card">
               <span className="demo-walkthrough-play-icon" aria-hidden="true"><Play size={26} fill="currentColor" /></span>
               <strong>Watch VerdaTrace</strong>
-              <span>2 min 54 sec · Narrated walkthrough</span>
+              <span>4 min 54 sec · Voice-first walkthrough</span>
             </span>
           </button>
         )}

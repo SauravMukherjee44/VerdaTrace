@@ -370,7 +370,7 @@
   position: relative;
   width: min(100%, 1560px, max(650px, calc(178svh - 310px)));
   isolation: isolate;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 2304 / 1220;
   border: 1px solid #a0b7aa6b;
   border-radius: clamp(10px, 1.5vw, 20px);
   background: #071611;
