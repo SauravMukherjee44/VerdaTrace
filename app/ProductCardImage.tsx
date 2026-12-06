@@ -108,7 +108,7 @@ export function ProductCardImage({
                 src={src}
                 alt={alt}
                 width="1600"
-                height="900"
+                height={fullPreview ? 1000 : 900}
                 decoding="async"
               />
               <div className="cc-product-preview-caption">
@@ -149,7 +149,7 @@ export function ProductCardImage({
           }
         }}
       >
-        <img src={src} alt={alt} width="1200" height="675" loading="lazy" />
+        <img src={src} alt={alt} width="1200" height={fullPreview ? 750 : 675} loading="lazy" />
         <figcaption>
           <span>
             <i /> {label}
