@@ -90,13 +90,15 @@ test("ships the Karnapur watchlist with an observation identity and a recurring 
 
 test("keeps unpublished AlphaEarth evidence disabled and rejects malformed archive requests", async () => {
   const route = "/api/earth-intelligence/alphaearth";
-  const [pilot, invalid, unbound, write] = await Promise.all([
+  const [pilot, invalid, unbound, badArchive, write] = await Promise.all([
     request(route), request(route + "?snapshot=not-a-snapshot"), request(route + "?image=" + "a".repeat(64)),
+    request(route + "/not-a-snapshot/" + "a".repeat(64)),
     request(route, { method: "POST" }),
   ]);
   assert.equal(pilot.status, 404);
   assert.equal(invalid.status, 400);
   assert.equal(unbound.status, 400);
+  assert.equal(badArchive.status, 400);
   assert.equal(write.status, 405);
 });
 

@@ -5,7 +5,7 @@ import Image from "next/image";
 import * as maplibre from "maplibre-gl";
 import type { Feature, FeatureCollection } from "geojson";
 import { ChartNoAxesCombined, ClipboardPlus, MapPinned, Satellite } from "lucide-react";
-import { ALPHA_API, ALPHA_ATTRIBUTION, ALPHA_YEARS, BASELINE_YEAR, alphaComparison, type AlphaSelection, type AlphaSnapshot } from "@/lib/alphaearth";
+import { ALPHA_ATTRIBUTION, ALPHA_YEARS, BASELINE_YEAR, alphaComparison, alphaSnapshotUrl, type AlphaSelection, type AlphaSnapshot } from "@/lib/alphaearth";
 import { DYNAMIC_WORLD_ATTRIBUTION, spatialClassDefinitions } from "@/lib/spatial";
 import "./alpha-comparison.css";
 
@@ -233,7 +233,7 @@ export function AlphaComparisonPanel({ snapshot, error, year, area, onYear, onAr
             {(year === BASELINE_YEAR ? [baseline] : [baseline, imagery]).map((entry, index) => <figure key={entry?.year ?? index}>
               <figcaption>{entry?.year ?? year} · Calendar-year true-colour composite</figcaption>
               {entry?.imagery ? <Image unoptimized width={480} height={480} loading="lazy"
-                src={`${ALPHA_API}?snapshot=${snapshot.id}&image=${entry.imagery}`} alt={`Sentinel-2 true-colour composite of ${name(currentSite?.id ?? "karnapur")} in ${entry.year}`} />
+                src={alphaSnapshotUrl(snapshot.id, entry.imagery)} alt={`Sentinel-2 true-colour composite of ${name(currentSite?.id ?? "karnapur")} in ${entry.year}`} />
                 : <p>No usable image is available for this year.</p>}
               {!!entry?.imageryScenes.length && <details><summary>{entry.imageryScenes.length} source scenes</summary>
                 <ul>{entry.imageryScenes.map((scene) => <li key={scene}>{scene}</li>)}</ul></details>}

@@ -10,7 +10,7 @@ import type { z } from "zod";
 import { VoiceReview, type WorkspaceVoiceAction } from "../VoiceReview";
 import { WorkspaceMasthead } from "../../WorkspaceMasthead";
 import { ParcelWatchlist } from "./ParcelWatchlist";
-import { ALPHA_API, alphaComparison, alphaSnapshotSchema, alphaYearSchema, type AlphaSelection, type AlphaSnapshot } from "@/lib/alphaearth";
+import { alphaComparison, alphaSnapshotSchema, alphaSnapshotUrl, alphaYearSchema, type AlphaSelection, type AlphaSnapshot } from "@/lib/alphaearth";
 import { AlphaComparisonPanel } from "./AlphaComparison";
 
 type View = "latest" | "baseline" | "change";
@@ -166,7 +166,7 @@ export function EarthIntelligence({ voiceGateway, voiceRequiresTicket, fieldInsp
   useEffect(() => {
     if (!alphaVisible) return;
     const controller = new AbortController();
-    const url = snapshotId ? `${ALPHA_API}?snapshot=${snapshotId}` : ALPHA_API;
+    const url = alphaSnapshotUrl(snapshotId);
     void (async () => {
       try {
         const response = await fetch(url, { signal: controller.signal });

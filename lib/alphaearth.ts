@@ -9,6 +9,9 @@ export const ALPHA_STORE = "alphaearth";
 export const ALPHA_COLLECTION = "GOOGLE/SATELLITE_EMBEDDING/V1/ANNUAL";
 export const ALPHA_ATTRIBUTION = "The AlphaEarth Foundations Satellite Embedding dataset is produced by Google and Google DeepMind.";
 export const ALPHA_API = "/api/earth-intelligence/alphaearth";
+export function alphaSnapshotUrl(snapshotId?: string, imageId?: string) {
+  return snapshotId ? `${ALPHA_API}/${snapshotId}${imageId ? `/${imageId}` : ""}` : ALPHA_API;
+}
 
 export const alphaYearSchema = z.number().int().min(2021).max(2024);
 export const alphaIdSchema = z.string().regex(/^[a-f0-9]{64}$/);
