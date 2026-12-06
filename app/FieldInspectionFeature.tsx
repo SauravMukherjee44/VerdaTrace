@@ -29,7 +29,7 @@ export function FieldInspectionFeature({ variant }: { variant: "moss" | "voice" 
           src={`/media/atmosphere/${fieldMedia.id}.mp4`}
           poster={`/media/atmosphere/${fieldMedia.id}.webp`}
           sizes="(max-width: 760px) 100vw, 680px"
-          loop={variant === "voice"}
+          loop={variant !== "forest"}
         />
         {variant !== "voice" && <span className="field-spotlight-caption">Illustrative scene</span>}
       </div>

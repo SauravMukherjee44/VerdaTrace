@@ -1,7 +1,6 @@
 import {
   ArrowRight,
   ArrowUpRight,
-  Braces,
   Check,
   ChevronRight,
   CircleDot,
@@ -22,10 +21,12 @@ import {
   Volume2,
 } from "lucide-react";
 import Link from "next/link";
+import { AMENDMENT_URL, FINAL_APPROVAL_URL } from "@/lib/demo-data";
 import { CinematicHeroVideo } from "./CinematicHeroVideo";
 import { FieldInspectionFeature } from "./FieldInspectionFeature";
 import { ProductDeck } from "./ProductDeck";
 import { SiteFooter, SiteHeader } from "./SiteHeader";
+import "./obligation-trail.css";
 
 const stages = [
   ["01", "Extract", "Obligations + citations", FileSearch],
@@ -349,70 +350,53 @@ export function MarketingHome() {
             <span />
           </div>
         </div>
-        <div className="cc-platform-proof">
+        <section className="cc-platform-proof" aria-labelledby="obligation-trail-title">
           <div className="cc-proof-copy">
-            <span className="cc-overline">Public demonstration case</span>
-            <h3>See the obligation chain, not another generic dashboard.</h3>
+            <span className="cc-overline">Public forest clearance · Karnataka</span>
+            <h3 id="obligation-trail-title">Follow a condition from amendment to field review.</h3>
             <p>
-              The demo uses real public records for a Karnataka forest-clearance
-              proposal. It shows how an amendment changes the treatment of a
-              9.54-hectare parcel while every unchanged condition remains in
-              force.
+              A 9.54-hectare parcel was originally set aside for planting. An
+              amendment required the same land to be conserved for natural growth
+              and wildlife. VerdaTrace links both records so a reviewer can see
+              what applies today and what needs to be checked.
             </p>
-            <ul>
-              <li>
-                <FileCheck2 size={15} /> 25 structured ledger entries
-              </li>
-              <li>
-                <GitCompareArrows size={15} /> Correct supersession chain
-              </li>
-              <li>
-                <MapPinned size={15} /> Explicit spatial evidence gap
-              </li>
-              <li>
-                <ShieldCheck size={15} /> Human approval controls
-              </li>
-            </ul>
-            <Link href="/demo">
-              Open the case workspace <ArrowRight size={15} />
+            <Link href="/demo/case-intelligence?workspaceTab=ledger">
+              Open the obligation ledger <ArrowRight size={17} aria-hidden="true" />
             </Link>
           </div>
-          <div className="cc-proof-console">
-            <div className="cc-console-head">
-              <span>
-                <i /> Evidence coverage
-              </span>
-              <small>Updated from public record set</small>
+          <div className="cc-obligation-trail">
+            <div className="cc-obligation-trail-heading">
+              <MapPinned size={20} aria-hidden="true" />
+              <div><strong>Condition 2</strong><span>9.54 ha · Non-forest land</span></div>
             </div>
-            <div className="cc-coverage-ring">
-              <div>
-                <strong>2%</strong>
-                <span>evidence coverage</span>
-              </div>
-            </div>
-            <div className="cc-proof-bars">
-              <div>
-                <span>Missing evidence</span>
-                <b>13</b>
-                <i style={{ "--bar": "81%" } as React.CSSProperties} />
-              </div>
-              <div>
-                <span>Expert review</span>
-                <b>7</b>
-                <i style={{ "--bar": "49%" } as React.CSSProperties} />
-              </div>
-              <div>
-                <span>Not yet due</span>
-                <b>2</b>
-                <i style={{ "--bar": "22%" } as React.CSSProperties} />
-              </div>
-            </div>
-            <div className="cc-console-foot">
-              <Radar size={16} />
-              Geometry gap: amended parcel boundary unavailable
-            </div>
+            <ol>
+              <li data-stage="original">
+                <span className="cc-trail-icon"><FileCheck2 size={19} aria-hidden="true" /></span>
+                <div>
+                  <span className="cc-trail-state">Replaced · 15 May 2025</span>
+                  <strong>Plant on the identified parcel</strong>
+                  <a href={FINAL_APPROVAL_URL} target="_blank" rel="noopener">Final approval · Page 2 <ArrowUpRight size={14} aria-hidden="true" /></a>
+                </div>
+              </li>
+              <li data-stage="current">
+                <span className="cc-trail-icon"><GitCompareArrows size={19} aria-hidden="true" /></span>
+                <div>
+                  <span className="cc-trail-state">In force · 3 September 2025</span>
+                  <strong>Conserve the parcel as wildlife habitat</strong>
+                  <a href={AMENDMENT_URL} target="_blank" rel="noopener">Amendment · Page 1 <ArrowUpRight size={14} aria-hidden="true" /></a>
+                </div>
+              </li>
+              <li data-stage="review">
+                <span className="cc-trail-icon"><ScanSearch size={19} aria-hidden="true" /></span>
+                <div>
+                  <span className="cc-trail-state">Evidence gap</span>
+                  <strong>Verify the amended parcel boundary</strong>
+                  <p>The public review set has no verified boundary for this parcel.</p>
+                </div>
+              </li>
+            </ol>
           </div>
-        </div>
+        </section>
       </section>
 
       <section className="cc-moat-section">
@@ -439,67 +423,6 @@ export function MarketingHome() {
               </small>
             </article>
           ))}
-        </div>
-      </section>
-
-      <section className="cc-governance-section" id="governance">
-        <div className="cc-governance-visual">
-          <div className="cc-governance-core">
-            <ShieldCheck size={30} />
-            <strong>One project source of truth</strong>
-            <span>Obligations, evidence, and action</span>
-          </div>
-          <div className="cc-orbit orbit-one">
-            <span>Current obligations</span>
-          </div>
-          <div className="cc-orbit orbit-two">
-            <span>Evidence trail</span>
-          </div>
-          <div className="cc-orbit orbit-three">
-            <span>Expert sign-off</span>
-          </div>
-        </div>
-        <div className="cc-governance-copy">
-          <span className="cc-overline light">Project governance</span>
-          <h2>One clear decision trail for every project.</h2>
-          <p>
-            VerdaTrace brings the requirements, evidence, changes, and next
-            actions for each project into one source-linked workspace. Teams
-            can see what applies now, what is missing, and what needs expert
-            review.
-          </p>
-          <div className="cc-control-list">
-            <article>
-              <Braces size={18} />
-              <div>
-                <strong>Current obligations</strong>
-                <span>
-                  See the requirements that apply now, with superseded clauses
-                  kept separate
-                </span>
-              </div>
-            </article>
-            <article>
-              <Fingerprint size={18} />
-              <div>
-                <strong>Evidence-linked findings</strong>
-                <span>
-                  Open every finding back to its document, clause, field record,
-                  or spatial result
-                </span>
-              </div>
-            </article>
-            <article>
-              <ShieldCheck size={18} />
-              <div>
-                <strong>Review-ready action</strong>
-                <span>
-                  Turn evidence gaps into prioritised desk checks, field tasks,
-                  and expert decisions
-                </span>
-              </div>
-            </article>
-          </div>
         </div>
       </section>
 

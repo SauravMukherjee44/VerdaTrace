@@ -11,6 +11,7 @@ type ProductCardImageProps = {
   signal: string;
   actionHref: string;
   actionLabel: string;
+  fullPreview?: boolean;
 };
 
 export function ProductCardImage({
@@ -20,6 +21,7 @@ export function ProductCardImage({
   signal,
   actionHref,
   actionLabel,
+  fullPreview = false,
 }: ProductCardImageProps) {
   const [previewOpen, setPreviewOpen] = useState(false);
   const figureRef = useRef<HTMLElement>(null);
@@ -86,6 +88,7 @@ export function ProductCardImage({
           >
             <div
               className="cc-product-preview-dialog"
+              data-full-preview={fullPreview || undefined}
               role="dialog"
               aria-label={`${label} enlarged product preview`}
               onClick={(event) => event.stopPropagation()}
@@ -133,6 +136,7 @@ export function ProductCardImage({
       <figure
         ref={figureRef}
         className="cc-product-card-image"
+        data-full-preview={fullPreview || undefined}
         tabIndex={0}
         role="button"
         aria-label={`Enlarge ${label} preview`}

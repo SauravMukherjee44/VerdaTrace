@@ -48,6 +48,8 @@
 .product-demo-launch:focus-visible { outline: 3px solid var(--review-green); outline-offset: 4px; }
 .product-demo-preview { position: relative; aspect-ratio: 16 / 9; background: #17342c; border-bottom: 1px solid var(--review-border); }
 .product-demo-preview img { object-fit: cover; object-position: top center; }
+.product-demo-preview[data-full-preview] { aspect-ratio: 16 / 10; background: #132730; }
+.product-demo-preview[data-full-preview] img { object-fit: contain; object-position: center; }
 .product-demo-copy { display: flex; flex: 1; flex-direction: column; align-items: flex-start; padding: clamp(16px, 2vw, 26px); }
 .product-demo-copy h2 { margin: 0; font-size: clamp(1.14rem, 1.8vw, 1.5rem); line-height: 1.22; }
 .product-demo-copy p { margin: 9px 0 20px; color: #40584a; line-height: 1.5; font-size: .94rem; }

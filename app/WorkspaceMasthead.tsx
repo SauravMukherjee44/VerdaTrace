@@ -31,7 +31,7 @@ export function WorkspaceMasthead({ product, title, context, description, childr
       </div>
       <div className="workspace-masthead-media">
         {asset.motion
-          ? <AmbientClip src={`/media/atmosphere/${asset.name}.mp4`} poster={poster} sizes={sizes} loop={product === "workflow"} />
+          ? <AmbientClip src={`/media/atmosphere/${asset.name}.mp4`} poster={poster} sizes={sizes} loop />
           : <Image src={poster} fill sizes={sizes} alt="" />}
         {product !== "workflow" && <span>Illustrative scene</span>}
       </div>

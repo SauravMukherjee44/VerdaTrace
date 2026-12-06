@@ -42,7 +42,7 @@ export default function DemoPage() {
                     className="product-demo-launch"
                     aria-label={`Launch ${product.title} (opens in a new tab)`}
                   >
-                    <div className="product-demo-preview">
+                    <div className="product-demo-preview" data-full-preview={"fullPreview" in product || undefined}>
                       <Image
                         src={product.image}
                         alt=""

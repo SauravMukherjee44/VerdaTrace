@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import * as maplibre from "maplibre-gl";
-import { ClipboardPenLine, ExternalLink, Layers3, MapPin, RefreshCw, Satellite } from "lucide-react";
+import { ClipboardPenLine, ExternalLink, Layers3, MapPin, Maximize, RefreshCw, Satellite } from "lucide-react";
 import { DYNAMIC_WORLD_ATTRIBUTION } from "@/lib/spatial";
 import { buildEarthInspectionDraft, EARTH_DRAFT_STORAGE, EARTH_METHOD, earthParcel, earthResultSchema, type EarthResult } from "@/lib/earth-intelligence";
 import type { fieldSatelliteSchema } from "@/lib/field-inspection";
@@ -18,13 +18,17 @@ const bounds: maplibre.LngLatBoundsLike = [
   [Math.min(...positions.map(([lon]) => lon)), Math.min(...positions.map(([, lat]) => lat))],
   [Math.max(...positions.map(([lon]) => lon)), Math.max(...positions.map(([, lat]) => lat))],
 ];
+const parcelFrame = { padding: { top: 56, bottom: 42, left: 29, right: 48 }, maxZoom: 16, duration: 0 };
+const scenePaint = { "raster-brightness-min": 0.04, "raster-contrast": 0.16, "raster-saturation": 0.13, "raster-fade-duration": 0 };
+const changePaint = { "raster-resampling": "nearest", "raster-fade-duration": 0 } as const;
 
 function EarthMap({ result, view, onRefresh, refreshing }: { result: EarthResult | null; view: View; onRefresh: () => void; refreshing: boolean }) {
   const container = useRef<HTMLDivElement>(null);
   const instance = useRef<maplibre.Map | null>(null);
   const [ready, setReady] = useState(false);
   const [mapWarning, setMapWarning] = useState("");
-  const [expired, setExpired] = useState(false);
+  const [expiredAt, setExpiredAt] = useState<string | null>(null);
+  const expired = Boolean(result?.tileExpiresAt && expiredAt === result.tileExpiresAt);
 
   useEffect(() => {
     const mapElement = container.current;
@@ -36,13 +40,18 @@ function EarthMap({ result, view, onRefresh, refreshing }: { result: EarthResult
         container: mapElement,
         bounds,
         attributionControl: false,
-        fitBoundsOptions: { padding: 45, maxZoom: 15.5 },
+        fitBoundsOptions: parcelFrame,
         style: {
           version: 8,
           sources: {
             basemap: { type: "raster", tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize: 256, maxzoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' },
           },
-          layers: [{ id: "background", type: "background", paint: { "background-color": "#192b32" } }, { id: "basemap", type: "raster", source: "basemap", paint: { "raster-saturation": -0.6 } }],
+          layers: [
+            { id: "background", type: "background", paint: { "background-color": "#192b32" } },
+            { id: "basemap", type: "raster", source: "basemap", paint: {
+              "raster-saturation": -0.82, "raster-brightness-max": 0.58, "raster-brightness-min": 0.18,
+            } },
+          ],
         },
         scrollZoom: false,
       });
@@ -54,9 +63,9 @@ function EarthMap({ result, view, onRefresh, refreshing }: { result: EarthResult
     const resize = new ResizeObserver(() => map.resize());
     resize.observe(mapElement);
     map.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right");
+    map.addControl(new maplibre.ScaleControl({ unit: "metric" }), "bottom-left");
     map.on("load", () => {
       map.addSource("official-parcel", { type: "geojson", data: { type: "Feature", properties: {}, geometry: earthParcel.geometry } });
-      map.addLayer({ id: "parcel-fill", type: "fill", source: "official-parcel", paint: { "fill-color": "#54e2c9", "fill-opacity": 0.06 } });
       map.addLayer({ id: "parcel-halo", type: "line", source: "official-parcel", paint: { "line-color": "#0b1a24", "line-width": 5 } });
       map.addLayer({ id: "parcel-outline", type: "line", source: "official-parcel", paint: { "line-color": "#a0fff0", "line-width": 2.5 } });
       setReady(true);
@@ -71,8 +80,9 @@ function EarthMap({ result, view, onRefresh, refreshing }: { result: EarthResult
   }, []);
 
   useEffect(() => {
-    if (!result?.tileExpiresAt) return;
-    const timer = window.setTimeout(() => setExpired(true), Math.max(0, Date.parse(result.tileExpiresAt) - Date.now()));
+    const expiresAt = result?.tileExpiresAt;
+    if (!expiresAt) return;
+    const timer = window.setTimeout(() => setExpiredAt(expiresAt), Math.max(0, Date.parse(expiresAt) - Date.now()));
     return () => window.clearTimeout(timer);
   }, [result?.tileExpiresAt]);
 
@@ -85,13 +95,16 @@ function EarthMap({ result, view, onRefresh, refreshing }: { result: EarthResult
     for (const [name, url] of [["scene", scene], ["change", view === "change" ? tiles?.change : null]] as const) {
       const source = map.getSource<maplibre.RasterTileSource>(name);
       if (source && url) {
-        source.setTiles([url]);
+        if (source.tiles?.[0] !== url) source.setTiles([url]);
       } else if (source) {
         map.removeLayer(name);
         map.removeSource(name);
       } else if (url) {
         map.addSource(name, { type: "raster", tiles: [url], tileSize: 256, maxzoom: 18, attribution: DYNAMIC_WORLD_ATTRIBUTION });
-        map.addLayer({ id: name, type: "raster", source: name, paint: { "raster-opacity": name === "change" ? 0.85 : 1, "raster-fade-duration": 0 } }, name === "scene" && map.getLayer("change") ? "change" : "parcel-fill");
+        map.addLayer(
+          { id: name, type: "raster", source: name, paint: name === "change" ? changePaint : scenePaint },
+          name === "scene" && map.getLayer("change") ? "change" : "parcel-halo",
+        );
       }
     }
   }, [ready, result, view, expired]);
@@ -100,6 +113,9 @@ function EarthMap({ result, view, onRefresh, refreshing }: { result: EarthResult
     <div className="earth-map">
       <div ref={container} className="earth-map-canvas" aria-label="Karnapur parcel and satellite evidence map" />
       <span className="earth-map-tag"><MapPin size={15} /> Official parcel outline</span>
+      {ready && <button className="earth-map-fit" type="button" onClick={() => instance.current?.fitBounds(bounds, parcelFrame)}>
+        <Maximize size={15} aria-hidden="true" /> Fit parcel
+      </button>}
     </div>
     {(mapWarning || expired) && <div className="earth-map-warning">
       <span role="status">{expired ? "Map layers expired." : mapWarning}</span>

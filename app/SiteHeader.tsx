@@ -143,7 +143,6 @@ export function SiteHeader({
         <nav className="cc-nav" aria-label="Primary navigation">
           <a href="/#products">Products</a>
           <a href="/demo" aria-current={currentPage === "demo" ? "page" : undefined}>Demo</a>
-          <a href="/#governance">Governance</a>
           <a href="/research">Research</a>
           <a href="/contact">Contact</a>
         </nav>
@@ -282,9 +281,6 @@ export function SiteHeader({
           <nav className="cc-mobile-nav" aria-label="Mobile navigation">
             <a href="/#products" onClick={() => setMobileOpen(false)}>
               Products
-            </a>
-            <a href="/#governance" onClick={() => setMobileOpen(false)}>
-              Governance
             </a>
             <a href="/research" onClick={() => setMobileOpen(false)}>
               Research
@@ -461,7 +457,6 @@ export function SiteFooter() {
           </div>
           <div>
             <strong>Trust &amp; legal</strong>
-            <a href="/#governance">Governance</a>
             <a href="/privacy">Privacy</a>
             <a href="/terms">Terms</a>
           </div>

@@ -38,7 +38,7 @@ export function ProductDeck() {
                   verdatrace.com{product.path.split("#")[0]}
                 </a>
               </div>
-              <ProductCardImage src={product.image} alt={product.alt} label={product.previewLabel} signal={product.signal} actionHref={product.path} actionLabel={product.action} />
+              <ProductCardImage src={product.image} alt={product.alt} label={product.previewLabel} signal={product.signal} actionHref={product.path} actionLabel={product.action} fullPreview={"fullPreview" in product} />
             </div>
           </article>
         ))}
