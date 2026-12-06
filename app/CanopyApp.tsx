@@ -83,13 +83,13 @@ import type {
   SpatialInsight,
 } from "@/lib/spatial-demo";
 
-type Tab =
-  | "overview"
-  | "ledger"
-  | "revisions"
-  | "inspection"
-  | "documents"
-  | "agent";
+const workspaceTabs = ["overview", "ledger", "revisions", "inspection", "documents", "agent"] as const;
+type Tab = (typeof workspaceTabs)[number];
+
+function tabFromUrl(): Tab | undefined {
+  const requested = new URL(window.location.href).searchParams.get("workspaceTab");
+  return workspaceTabs.find((tab) => tab === requested);
+}
 
 type AdminChange = {
   authenticated: boolean;
@@ -627,31 +627,12 @@ export function CanopyApp({
   };
 
   useEffect(() => {
-    const validTabs: Tab[] = [
-      "overview",
-      "agent",
-      "ledger",
-      "revisions",
-      "inspection",
-      "documents",
-    ];
-    const fromUrl = new URL(window.location.href).searchParams.get(
-      "workspaceTab",
-    ) as Tab | null;
-    const restoreFrame = window.requestAnimationFrame(() => {
-      if (fromUrl && validTabs.includes(fromUrl)) setTab(fromUrl);
-    });
     const restoreTab = () => {
-      const next = new URL(window.location.href).searchParams.get(
-        "workspaceTab",
-      ) as Tab | null;
-      if (next && validTabs.includes(next)) setTab(next);
+      const next = tabFromUrl();
+      if (next) setTab(next);
     };
     window.addEventListener("popstate", restoreTab);
-    return () => {
-      window.cancelAnimationFrame(restoreFrame);
-      window.removeEventListener("popstate", restoreTab);
-    };
+    return () => window.removeEventListener("popstate", restoreTab);
   }, []);
 
   useEffect(
@@ -678,20 +659,14 @@ export function CanopyApp({
 
   useEffect(() => {
     const restoreFrame = window.requestAnimationFrame(() => {
+      const requestedTab = tabFromUrl();
+      if (requestedTab) setTab(requestedTab);
       try {
         const serialized = window.localStorage.getItem(DEMO_STORAGE_KEY);
         if (serialized) {
           const stored = JSON.parse(
             serialized,
           ) as Partial<PersistedDemoWorkspace>;
-          const validTabs: Tab[] = [
-            "overview",
-            "agent",
-            "ledger",
-            "revisions",
-            "inspection",
-            "documents",
-          ];
           const validStatuses: Array<AssessmentStatus | "all"> = [
             "all",
             ...statusOrder,
@@ -740,7 +715,7 @@ export function CanopyApp({
                 .slice(0, 80)
             : [];
 
-          if (stored.tab && validTabs.includes(stored.tab)) setTab(stored.tab);
+          if (!requestedTab && stored.tab && workspaceTabs.includes(stored.tab)) setTab(stored.tab);
           if (restoredObligations.success) {
             setObligations(restoredObligations.data);
           }
