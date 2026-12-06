@@ -218,7 +218,7 @@ sockets.on("connection", async (ws, context) => {
     if (field && call.name === "read_field_report") {
       suppressAudio = true;
       try {
-        const result = await field.read();
+        const result = await field.read(inputTranscript || latestUserText);
         if (result.error) suppressAudio = false;
         return result;
       } catch (error) {

@@ -8,6 +8,8 @@ const hindiLatinDigits = new Map([
   ["saat", 7], ["aath", 8], ["nau", 9],
 ]);
 const confirmationWindowMs = 60_000;
+const vagueLocation = /^(?:karnapur(?: protected forest)?|kanapur|कर्णपुर|कर्णपुर संरक्षित वन|site|the site|the parcel|near there|over there|around there|there|वहाँ|वहां|उस तरफ)$/u;
+const explicitReadback = /\b(?:read|repeat|hear|play|padh|dobara|suna|sunai|sunaye|sunaiye)\b|पढ़|पढ|सुन|दोबारा/iu;
 
 function normalized(text) {
   const numbers = "०१२३४५६७८९";
@@ -129,6 +131,7 @@ export function createFieldSession({ origin, secret, officer, officerExpires, id
     if (location.length < 2 || location.length > 120 || observation.length < 4 || observation.length > 600) {
       return { error: "Ask for a clear parcel location and observation." };
     }
+    if (vagueLocation.test(normalized(location))) return { error: "Ask for a specific position within the parcel, such as the east boundary." };
     readback = undefined;
     inFlight = true;
     const next = { location, observation, language: report.language === "hi-IN" ? "hi-IN" : "en-IN", example: report.example !== false };
@@ -146,9 +149,13 @@ export function createFieldSession({ origin, secret, officer, officerExpires, id
     }
   }
 
-  async function read() {
+  async function read(spokenRequest) {
     if (!draft || runId) return { error: "Prepare an editable inspection draft first." };
     if (inFlight) return { error: "A field report action is already in progress." };
+    if (spokenRequest !== undefined && readback?.heardAt &&
+        Date.now() - readback.heardAt < confirmationWindowMs && !explicitReadback.test(spokenRequest)) {
+      return { message: "The current read-back is complete. Let the gateway check the officer’s confirmation." };
+    }
     if (++readbacks > 10) return { error: "Read-back limit reached for this conversation. Reconnect to continue." };
     const challenge = String(randomInt(10, 100));
     const pending = { id: randomUUID(), version, challenge, turn, heardAt: null, sentAt: null, durationMs: 0 };

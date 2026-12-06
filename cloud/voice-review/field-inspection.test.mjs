@@ -70,6 +70,8 @@ test("spoken confirmation requires a later completed turn", async (t) => {
   field.inputStarted();
   assert.equal(field.confirmationMatches(command), true);
   assert.equal(field.confirmationMatches(command.slice(0, -2)), false);
+  assert.match((await field.read(command)).message, /read-back is complete/);
+  assert.equal(events.filter((event) => event.type === "fieldReadback").length, 1);
   assert.equal(await field.finishVoice(command), true);
   assert.equal(await field.finishVoice(command), undefined);
   assert.equal(calls.filter((action) => action === "submit").length, 1);

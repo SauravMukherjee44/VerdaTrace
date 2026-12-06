@@ -24,6 +24,7 @@ type Connection = {
   playing: Set<AudioBufferSourceNode>;
   workspaceActions: Set<string>;
   playAt: number;
+  fieldReading?: boolean;
   readback?: AudioBufferSourceNode;
 };
 
@@ -331,6 +332,7 @@ export function VoiceReview({
           }
           if (current.stream && !current.worklet) attachMicrophone(current, current.stream);
         } else if (event.type === "transcript") {
+          if (event.role === "agent" && (current.fieldReading || current.readback)) return;
           const append = activeTurn.current;
           activeTurn.current = true;
           setEntries((previous) => {
@@ -340,6 +342,7 @@ export function VoiceReview({
               : [...previous.slice(-39), { role: event.role, text: event.text }];
           });
         } else if (event.type === "fieldDraft") {
+          current.fieldReading = event.reading;
           setField(event);
         } else if (event.type === "fieldSubmitted") {
           setWorkspaceResult(event.status === "retry_pending" ? "Report saved. Queue dispatch will retry." : "Report queued for a separate reviewer.");
@@ -347,10 +350,11 @@ export function VoiceReview({
           readbackAttempt.current++;
           stopPlayback(current);
           setState("ready");
-          setWorkspaceResult("Read-back interrupted. Read the updated report again before sending.");
+          setWorkspaceResult("Read-back interrupted. Ask to hear the updated report. Use hold-to-talk if nearby speech keeps interrupting.");
         } else if (event.type === "fieldReadback" || event.type === "fieldAnnouncement") {
           const readAttempt = ++readbackAttempt.current;
           stopPlayback(current);
+          activeTurn.current = false;
           setEntries((prior) => [...prior.slice(-39), { role: "agent", text: event.text }]);
           setState("speaking");
           void (async () => {
@@ -377,7 +381,7 @@ export function VoiceReview({
             setState("ready");
           });
         } else if (event.type === "audio") {
-          if (current.readback) return;
+          if (current.fieldReading || current.readback) return;
           if (fieldInspection && lastSpeech.current && !measuredTurn.current) {
             const estimatedPlayback = Math.max(0, current.playAt - current.audio.currentTime) * 1000;
             setLatency(Math.round(performance.now() - lastSpeech.current + estimatedPlayback));
