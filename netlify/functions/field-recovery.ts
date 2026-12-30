@@ -12,4 +12,6 @@ export default async function handler() {
   return Response.json({ dispatches: pending.length, stalled: stalled.length, failures });
 }
 
-export const config: Config = { schedule: "* * * * *" };
+// Only a backstop for interrupted submissions and exhausted queue retries.
+// Share the Earth watchlist wake window so inactive Postgres can sleep.
+export const config: Config = { schedule: "0 */6 * * *" };

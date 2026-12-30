@@ -1,3 +1,4 @@
+import { deliverForReview } from "./field-delivery";
 import type { z } from "zod";
 import { getNetlifyDatabase } from "./database";
 import { fieldClearance, fieldInspectionTemplate, type fieldReportInput, type fieldSatelliteSchema } from "./field-inspection";
@@ -67,7 +68,10 @@ export async function dispatchFieldRun(runId: string, owner: string) {
   `;
   if (!claim) return;
   try {
-    await dispatchWorkflow("verdatrace:workflow-start", { runId, ownerId: owner, fieldInspection: true });
+    await deliverForReview(
+      () => dispatchWorkflow("verdatrace:workflow-start", { runId, ownerId: owner, fieldInspection: true }),
+      () => prepareFieldReview(runId, owner),
+    );
     await markFieldDispatched(runId);
   } catch (error) {
     await db.sql`UPDATE field_inspections SET dispatch_after = ${Date.now() + 5_000} WHERE run_id = ${runId} AND dispatched_at IS NULL`;

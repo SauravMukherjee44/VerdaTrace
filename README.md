@@ -38,6 +38,12 @@ Open the demo gallery at `/demo` in the local application.
 4. Listen to the saved draft read aloud. An edit or interrupted read-back requires a new playback. With Google sign-in, say the confirmation and its displayed two-digit code, or use the on-screen confirmation after playback. The backend queues one run for the confirmed draft version.
 5. Open the queued report as a designated reviewer and record an approval or rejection with a reason. The reviewer can see the same clearance citation and evidence snapshot attached by the officer.
 
+### Recovery and idle database usage
+
+Field submissions dispatch immediately. If the queue cannot accept a saved report, the request attempts the same owner-checked transition to human review inline. An accepted job still uses the queue's retry policy. A scheduled recovery pass at 00:00, 06:00, 12:00 and 18:00 UTC shares the parcel watchlist's wake windows. Interrupted writes or exhausted retries may wait until the next pass. Recovery never approves a report.
+
+Pending reports use bounded checks with backoff. Automatic checks stop at human review. Use **Refresh status** to check a decision later. A visible parcel watchlist refreshes after the next scheduled check. When monitoring costs, compare database GB-hours on quiet days and verify that the function logs no longer show a recovery scan every minute.
+
 ## AlphaEarth research pilot
 
 Karnapur’s annual analysis fixes the comparison sites using 2021 data, then compares the parcel and the same three reference areas through 2024. The research view shows annual change, a selectable 60 m grid, and dated source imagery. An officer can attach a selected year and area to an inspection draft so the reviewer can reopen the same snapshot.

@@ -1,5 +1,6 @@
 "use client";
 
+import { fieldPollDelay } from "@/lib/field-polling";
 import { ClipboardCheck, Headphones, Send } from "lucide-react";
 import { useEffect, useState } from "react";
 import { alphaOpenUrl, type AlphaAttachment } from "@/lib/alphaearth";
@@ -32,6 +33,7 @@ export function FieldInspectionDraft({ field, connected, send, reset }: {
   field?: FieldDraftState; connected: boolean; send: (type: string, data?: object) => void; reset: () => void;
 }) {
   const [edited, setEdited] = useState<{ version: number; draft: Draft }>();
+  const [refreshCount, refreshStatus] = useState(0);
   const [status, setStatus] = useState("");
   const [expiredReadback, setExpiredReadback] = useState<number>();
   const version = field?.version ?? 0;
@@ -52,6 +54,13 @@ export function FieldInspectionDraft({ field, connected, send, reset }: {
     if (!runId || !field?.authenticated) return;
     const controller = new AbortController();
     let timer: number | undefined;
+    let attempt = 0;
+    function schedule(status: string) {
+      if (controller.signal.aborted) return;
+      const delay = fieldPollDelay(status, attempt++);
+      if (delay !== null) timer = window.setTimeout(poll, delay);
+      else if (["queued", "running"].includes(status)) setStatus("Saved. Open the report to check progress.");
+    }
     async function poll() {
       try {
         const response = await fetch("/api/field-inspection?run=" + encodeURIComponent(runId!), { signal: controller.signal });
@@ -65,14 +74,14 @@ export function FieldInspectionDraft({ field, connected, send, reset }: {
         setStatus(latest.approval?.decision === "reject" ? "Rejected" : ({
           queued: "Queued", running: "Preparing report", needs_review: "Needs review", completed: "Approved", failed: "Processing failed",
         } as Record<string, string>)[latest.status] ?? latest.status);
-        if (!["completed", "failed", "cancelled"].includes(latest.status)) timer = window.setTimeout(poll, 1800);
+        schedule(latest.status);
       } catch {
-        if (!controller.signal.aborted) timer = window.setTimeout(poll, 3000);
+        schedule("queued");
       }
     }
     void poll();
     return () => { controller.abort(); window.clearTimeout(timer); };
-  }, [runId, field?.authenticated]);
+  }, [runId, field?.authenticated, refreshCount]);
 
   function edit(next: Partial<Draft>) {
     if (!changed && version) send("fieldDirty");
@@ -86,6 +95,7 @@ export function FieldInspectionDraft({ field, connected, send, reset }: {
     </div>
     {runId ? <>
       <p role="status"><strong>{status || "Submitted"}</strong></p>
+      <button type="button" onClick={() => refreshStatus((n) => n + 1)}>Refresh status</button>
       <p><a href={fieldReviewPath + "?run=" + runId}>Open report {runId.slice(0, 8).toUpperCase()}</a></p>
       <button type="button" onClick={() => { setEdited(undefined); setStatus(""); reset(); }}>Start another inspection</button>
     </> : <>

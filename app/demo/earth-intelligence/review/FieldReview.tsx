@@ -1,5 +1,6 @@
 "use client";
 
+import { fieldPollDelay } from "@/lib/field-polling";
 import { alphaOpenUrl, type AlphaAttachment } from "@/lib/alphaearth";
 
 import { useEffect, useState } from "react";
@@ -29,6 +30,7 @@ export function FieldReview({ runId }: { runId: string }) {
     if (!runId) return;
     const controller = new AbortController();
     let timer: number | undefined;
+    let attempt = 0;
     async function poll() {
       try {
         const response = await fetch(endpoint, { signal: controller.signal, cache: "no-store" });
@@ -40,7 +42,8 @@ export function FieldReview({ runId }: { runId: string }) {
           return;
         }
         setReport(data);
-        if (["queued", "running"].includes(data.status)) timer = window.setTimeout(poll, 1700);
+        const delay = fieldPollDelay(data.status, attempt++);
+        if (delay !== null) timer = window.setTimeout(poll, delay);
       } catch {
         if (!controller.signal.aborted) setError("The report could not be loaded.");
       }
@@ -78,6 +81,7 @@ export function FieldReview({ runId }: { runId: string }) {
     {draft && report && <>
       <p role="status"><strong>{report.approval?.decision === "reject" ? "Rejected" : labels[report.status] ?? report.status}</strong> · Version {report.version}</p>
       <p>Run <code>{runId}</code></p>
+      {["queued", "running"].includes(report.status) && <p>Progress checks pause after two minutes. <a href={"?run=" + encodeURIComponent(runId)}>Refresh report</a></p>}
       <section><h2>{draft.example ? "Example field observation" : "Officer observation"}</h2><p>{draft.location}</p><p>{draft.observation}</p></section>
       <section><h2>Clearance</h2><p>{draft.clearance.parcel}, {draft.clearance.location}</p><p>{draft.clearance.clause}. {draft.clearance.duty}</p><a href={draft.clearance.approvalUrl}>Official clearance</a> · <a href={draft.clearance.projectUrl}>Project record</a></section>
       <section><h2>Satellite evidence</h2>
