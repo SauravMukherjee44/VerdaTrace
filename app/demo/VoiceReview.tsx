@@ -369,7 +369,7 @@ export function VoiceReview({
           current.fieldReading = event.reading;
           setField(event);
         } else if (event.type === "fieldSubmitted") {
-          setWorkspaceResult(event.status === "retry_pending" ? "Report saved. Queue dispatch will retry." : "Report queued for a separate reviewer.");
+          setWorkspaceResult(event.status === "retry_pending" ? "Report saved. Open the report to retry preparation." : "Report queued for a separate reviewer.");
         } else if (event.type === "fieldReadbackInterrupted") {
           readbackAttempt.current++;
           stopPlayback(current);

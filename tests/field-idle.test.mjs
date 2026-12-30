@@ -3,14 +3,33 @@ import assert from "node:assert/strict";
 import { register } from "tsx/esm/api";
 
 register();
-const { config: recovery } = await import("../netlify/functions/field-recovery.ts");
-const { config: watch } = await import("../netlify/functions/earth-watchlist.ts");
-const { deliverForReview } = await import("../lib/field-delivery.ts");
-const { fieldPollDelay, watchlistDelay } = await import("../lib/field-polling.ts");
+const { deliverForReview, fieldRecoveryDue } = await import("../lib/field-delivery.ts");
+const { fieldPollDelay } = await import("../lib/field-polling.ts");
+const { recoverViewedReport } = await import("../lib/field-inspection-store.ts");
+const { readFile, readdir } = await import("node:fs/promises");
 
-test("recovery shares the watchlist wake window instead of polling every minute", () => {
-  assert.equal(recovery.schedule, "0 */6 * * *");
-  assert.equal(recovery.schedule, watch.schedule);
+test("no periodic recovery or parcel scans, and opening the demo does not poll the watchlist", async () => {
+  const functions = await readdir(new URL("../netlify/functions/", import.meta.url));
+  assert.ok(!functions.includes("field-recovery.ts"));
+  assert.ok(!functions.includes("earth-watchlist.ts"));
+  assert.ok(functions.includes("workflow-retention.ts"));
+  const component = await readFile(new URL("../app/demo/earth-intelligence/ParcelWatchlist.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(component, /useEffect|setInterval|setTimeout|visibilitychange/);
+  assert.match(component, /onClick=.*load\("check"\)/);
+});
+
+test("only stalled preparation is recoverable, and review and terminal records are untouched", async () => {
+  const now = Date.now();
+  const old = now - 60_000;
+  for (const status of ["queued", "running"]) {
+    assert.equal(fieldRecoveryDue(status, old, now), true);
+    assert.equal(fieldRecoveryDue(status, old, now - 1), false);
+    assert.equal(fieldRecoveryDue(status, NaN, now), false);
+  }
+  for (const status of ["needs_review", "completed", "failed", "cancelled", "unknown"]) {
+    const saved = { run: { status }, row: { run_updated_at: String(old) } };
+    assert.equal(await recoverViewedReport(saved), saved);
+  }
 });
 
 test("normal delivery queues once and queue failure prepares exactly once", async () => {
@@ -32,13 +51,5 @@ test("review waits and terminal states stop polling, even a stuck request has a 
     assert.equal(fieldPollDelay(status, 0), 2000);
     assert.equal(fieldPollDelay(status, 7), 30000);
     assert.equal(fieldPollDelay(status, 8), null);
-  }
-});
-
-test("a visible watchlist waits for publication and backs off on errors or stale timestamps", () => {
-  const now = Date.UTC(2026, 11, 30, 12);
-  assert.equal(watchlistDelay(new Date(now + 21_600_000).toISOString(), now), 21_660_000);
-  for (const value of [undefined, "invalid", new Date(now - 10).toISOString()]) {
-    assert.equal(watchlistDelay(value, now), 1_800_000);
   }
 });

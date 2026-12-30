@@ -72,18 +72,21 @@ test("launches each product from the public gallery in a separate tab", async ()
   assert.doesNotMatch(html, /Recorded sample run|Priority evidence gaps/);
 });
 
-test("ships the Karnapur watchlist with an observation identity and a recurring check", async () => {
-  const [page, feed, schedule, migration] = await Promise.all([
+test("ships the Karnapur watchlist with an observation identity and an explicit refresh", async () => {
+  const [page, feed, invalid, migration] = await Promise.all([
     request("/demo/earth-intelligence", { headers: { accept: "text/html" } }),
     request("/api/earth-intelligence/watchlist"),
-    readFile(new URL("../netlify/functions/earth-watchlist.ts", import.meta.url), "utf8"),
+    request("/api/earth-intelligence/watchlist", { method: "POST" }),
     readFile(new URL("../netlify/database/migrations/20261130173600_earth_watchlist.sql", import.meta.url), "utf8"),
   ]);
   assert.equal(page.status, 200);
-  assert.match(await page.text(), /Karnapur parcel watchlist/);
+  const html = await page.text();
+  assert.match(html, /Karnapur parcel watchlist/);
+  assert.match(html, /Check for new images/);
+  assert.match(html, /View saved observations/);
   assert.equal(feed.status, 200);
   assert.deepEqual(await feed.json(), { lastCheck: null, observations: [] });
-  assert.match(schedule, /schedule: "0 \*\/6 \* \* \*"/);
+  assert.equal(invalid.status, 403);
   assert.match(migration, /PRIMARY KEY \(parcel_key, scene_id\)/);
   assert.match(migration, /WHERE is_initial/);
 });

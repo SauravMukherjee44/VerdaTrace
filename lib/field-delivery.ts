@@ -8,3 +8,8 @@ export async function deliverForReview(enqueue: () => Promise<unknown>, prepare:
     await prepare();
   }
 }
+
+// Leave the dispatch claim and the first worker retry time to finish.
+export function fieldRecoveryDue(status: string, updatedAt: number, now = Date.now()) {
+  return (status === "queued" || status === "running") && Number.isFinite(updatedAt) && now - updatedAt >= 60_000;
+}

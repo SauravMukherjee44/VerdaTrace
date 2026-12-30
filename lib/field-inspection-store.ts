@@ -1,4 +1,4 @@
-import { deliverForReview } from "./field-delivery";
+import { deliverForReview, fieldRecoveryDue } from "./field-delivery";
 import type { z } from "zod";
 import { getNetlifyDatabase } from "./database";
 import { fieldClearance, fieldInspectionTemplate, type fieldReportInput, type fieldSatelliteSchema } from "./field-inspection";
@@ -84,19 +84,10 @@ export async function markFieldDispatched(runId: string) {
   await db.sql`UPDATE field_inspections SET dispatched_at = ${Date.now()} WHERE run_id = ${runId}`;
 }
 
-export async function pendingFieldDispatches() {
-  const db = await database();
-  const now = Date.now();
-  return db.sql<{ run_id: string; owner_id: string }>`
-    SELECT run_id, owner_id FROM field_inspections
-    WHERE run_id IS NOT NULL AND dispatched_at IS NULL AND dispatch_after <= ${now} LIMIT 10
-  `;
-}
-
 export async function lookupFieldRun(runId: string) {
   const db = await database();
-  const [row] = await db.sql<Row & { run_json: string }>`
-    SELECT f.*, w.run_json FROM field_inspections f JOIN workflow_runs w ON w.id = f.run_id
+  const [row] = await db.sql<Row & { run_json: string; run_updated_at: string | number }>`
+    SELECT f.*, w.run_json, w.updated_at AS run_updated_at FROM field_inspections f JOIN workflow_runs w ON w.id = f.run_id
     WHERE f.run_id = ${runId}
   `;
   if (!row) return null;
@@ -167,11 +158,11 @@ export async function prepareFieldReview(runId: string, owner: string) {
   `;
 }
 
-export async function stalledFieldRuns() {
-  const db = await database();
-  return db.sql<{ run_id: string; owner_id: string }>`
-    SELECT f.run_id, f.owner_id FROM field_inspections f JOIN workflow_runs w ON f.run_id = w.id
-    WHERE f.dispatched_at IS NOT NULL AND w.status IN ('queued', 'running') AND w.updated_at < ${Date.now() - 45_000}
-    ORDER BY w.updated_at LIMIT 3
-  `;
+// Call only after authorizing access to this run. The worker and this repair
+// share the same atomic transition. Neither path can decide the review.
+export async function recoverViewedReport(record: NonNullable<Awaited<ReturnType<typeof lookupFieldRun>>>) {
+  const { run } = record;
+  if (!fieldRecoveryDue(run.status, Number(record.row.run_updated_at))) return record;
+  await prepareFieldReview(run.id, run.ownerId);
+  return (await lookupFieldRun(run.id)) ?? record;
 }

@@ -32,20 +32,30 @@ export async function readEarthWatchlist(): Promise<EarthWatchlist> {
   });
 }
 
-export async function checkEarthWatchlist(nextRun?: string) {
+export async function checkEarthWatchlist() {
   const db = await getNetlifyDatabase();
-  if (!db) throw new Error("The scheduled parcel watchlist requires durable storage.");
+  if (!db) throw new Error("The parcel watchlist requires durable storage.");
   const started = Date.now();
-  const scheduled = nextRun ? Date.parse(nextRun) : NaN;
-  const nextCheck = scheduled > started ? scheduled : (Math.floor(started / sixHours) + 1) * sixHours;
+  // Claim the shared parcel in one statement, including the very first scan.
+  // A concurrent visitor gets the saved results. A timed-out request releases
+  // its claim through expiry, without a timer, cron job or long SQL transaction.
+  const lease = started + 2 * 60_000;
+  const [claimed] = await db.sql<{ parcel_key: string }>`
+    INSERT INTO earth_watchlist_checks (parcel_key, checked_at, next_check_at, status)
+    VALUES (${parcelKey}, ${started}, ${lease}, 'error')
+    ON CONFLICT (parcel_key) DO UPDATE
+    SET next_check_at = EXCLUDED.next_check_at
+    WHERE earth_watchlist_checks.next_check_at <= ${started}
+    RETURNING parcel_key
+  `;
+  if (!claimed) return { status: "cached", recorded: 0 };
 
   async function recordCheck(status: EarthWatchStatus) {
+    const next = started + (status === "error" ? 30 * 60_000 : sixHours);
     await db!.sql`
-      INSERT INTO earth_watchlist_checks (parcel_key, checked_at, next_check_at, status)
-      VALUES (${parcelKey}, ${started}, ${nextCheck}, ${status})
-      ON CONFLICT (parcel_key) DO UPDATE
-      SET checked_at = EXCLUDED.checked_at, next_check_at = EXCLUDED.next_check_at, status = EXCLUDED.status
-      WHERE earth_watchlist_checks.checked_at <= EXCLUDED.checked_at
+      UPDATE earth_watchlist_checks
+      SET checked_at = ${started}, next_check_at = ${next}, status = ${status}
+      WHERE parcel_key = ${parcelKey} AND next_check_at = ${lease}
     `;
   }
 
@@ -68,7 +78,7 @@ export async function checkEarthWatchlist(nextRun?: string) {
       : scan.eligible.slice(0, 1);
     let recorded = 0;
     for (const scene of candidates) {
-      // Leave time for durable writes before Netlify's scheduled invocation limit.
+      // Leave time for saving the result before the HTTP request deadline.
       if (recorded && Date.now() - started > 16_000) break;
       const evidence = earthWatchEvidenceSchema.parse(await scan.compare(scene, false));
       const rows = await db.sql<{ scene_id: string }>`

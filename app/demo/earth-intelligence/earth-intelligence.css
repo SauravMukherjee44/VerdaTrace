@@ -123,6 +123,11 @@
 @media (prefers-reduced-motion: reduce) { .earth-spin { animation: none; } }
 
 .earth-watchlist { scroll-margin-top: 92px; margin-top: 18px; padding: clamp(14px, 2.5vw, 26px); background: #fff; border: 1px solid #c8d3e1; border-radius: 14px; }
+.earth-watch-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.earth-watch-actions button { border: 1px solid #bdcfd9; border-radius: 9px; padding: 10px 14px; color: #214767; background: #fff; font-size: .88rem; font-weight: 650; cursor: pointer; }
+.earth-watch-actions button:first-child { color: #fff; background: #115947; border-color: #115947; }
+.earth-watch-actions button:hover { filter: brightness(.94); }
+.earth-watch-actions button:disabled { opacity: .65; cursor: progress; }
 .earth-watch-heading { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
 .earth-watch-heading h2 { margin: 4px 0; font-size: clamp(1.32rem, 2.6vw, 1.9rem); }
 .earth-watch-heading p, .earth-watch-observations p, .earth-watch-empty { margin: 4px 0; color: #485d74; line-height: 1.55; }

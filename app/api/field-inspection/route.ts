@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { readFieldEvidence } from "@/lib/field-evidence";
 import { fieldReportInput } from "@/lib/field-inspection";
-import { decideFieldRun, dispatchFieldRun, findFieldDraft, lookupFieldRun, saveFieldDraft, submitFieldDraft } from "@/lib/field-inspection-store";
+import { decideFieldRun, dispatchFieldRun, findFieldDraft, lookupFieldRun, recoverViewedReport, saveFieldDraft, submitFieldDraft } from "@/lib/field-inspection-store";
 import { readWorkflowIdentity } from "@/lib/workflow-auth";
 import { checkWorkflowRateLimit } from "@/lib/rate-limit";
 import { alphaComparison, alphaSelectionSchema } from "@/lib/alphaearth";
@@ -44,15 +44,17 @@ export async function GET(request: Request) {
         algorithms: ["RS256"],
       }).catch(() => null);
       if (agent?.payload.email === runtime && agent.payload.email_verified === true) {
-        const record = await lookupFieldRun(runId);
-        if (!record) return fail("Report not found.", 404);
+        const saved = await lookupFieldRun(runId);
+        if (!saved) return fail("Report not found.", 404);
+        const record = await recoverViewedReport(saved);
         return reply({ status: record.run.status, reviewDecision: record.approval?.decision ?? null, version: record.row.version });
       }
     }
     const identity = await readWorkflowIdentity(request, false);
     if (!identity) return fail("Sign in to open this report.", 401);
-    const result = await lookupFieldRun(runId);
-    if (!result || (identity.sub !== result.run.ownerId && !canReview(identity.email))) return fail("Report not found.", 404);
+    const saved = await lookupFieldRun(runId);
+    if (!saved || (identity.sub !== saved.run.ownerId && !canReview(identity.email))) return fail("Report not found.", 404);
+    const result = await recoverViewedReport(saved);
     return reply({
       draft: result.row.draft, version: result.row.version, status: result.run.status,
       approval: result.approval, canDecide: canReview(identity.email) && identity.sub !== result.run.ownerId && result.run.status === "needs_review",

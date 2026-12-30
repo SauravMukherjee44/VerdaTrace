@@ -25,7 +25,7 @@ Open the demo gallery at `/demo` in the local application.
 | --- | --- | --- |
 | Case Intelligence | `/demo/case-intelligence` | Ask which clearance condition applies, trace what an amendment changed, and turn missing evidence into an inspection action or GIS request. |
 | Spatial Evidence | `/demo/spatial-evidence` | Swipe between imagery dates, review nine Dynamic World land-cover classes, and check coverage and confidence within a validated GeoJSON or KML boundary. |
-| Earth Intelligence | `/demo/earth-intelligence` | Compare the latest usable image with a same-season baseline, inspect the measured-change layer, and follow the scheduled Karnapur parcel watchlist. |
+| Earth Intelligence | `/demo/earth-intelligence` | Compare the latest usable image with a same-season baseline, inspect the measured-change layer, and check the Karnapur parcel watchlist on demand. |
 | Workflow Orchestrator | `/demo/workflows` | Inspect recorded workflow templates or follow a signed-in run through its steps, evidence, approval gate, and outcome. |
 
 ## Voice-led field inspection
@@ -40,9 +40,11 @@ Open the demo gallery at `/demo` in the local application.
 
 ### Recovery and idle database usage
 
-Field submissions dispatch immediately. If the queue cannot accept a saved report, the request attempts the same owner-checked transition to human review inline. An accepted job still uses the queue's retry policy. A scheduled recovery pass at 00:00, 06:00, 12:00 and 18:00 UTC shares the parcel watchlist's wake windows. Interrupted writes or exhausted retries may wait until the next pass. Recovery never approves a report.
+Field submissions dispatch immediately. If the queue cannot accept a saved report, the request attempts the same owner-checked transition to human review inline. An accepted job still uses the queue's retry policy. If delivery stalls for at least a minute, the next authorized status check prepares just that report for review. This can be an officer reopening the report, a designated reviewer checking it, or the authorized agent reading its status. A report with exhausted retries can stay pending until someone opens it. Recovery never approves a report.
 
-Pending reports use bounded checks with backoff. Automatic checks stop at human review. Use **Refresh status** to check a decision later. A visible parcel watchlist refreshes after the next scheduled check. When monitoring costs, compare database GB-hours on quiet days and verify that the function logs no longer show a recovery scan every minute.
+Pending reports use bounded checks with backoff. Automatic checks stop at human review. Use **Refresh status** to check a decision later. The parcel watchlist waits for **Check for new images** or **View saved observations**. Only the first action requests a scan. A shared database claim protects concurrent requests. Successful checks are reused for six hours. A failure allows another check after 30 minutes. There is no background satellite monitoring between visits.
+
+The daily workflow retention function still removes expired uploads at 02:17 UTC. This can wake the database even without visitors. To check idle usage, inspect Netlify Database compute hours and production function logs on a quiet day.
 
 ## AlphaEarth research pilot
 
@@ -88,7 +90,7 @@ Set server-side configuration in `.env.local` or the deployment environment. [Se
 | Capability | Configuration |
 | --- | --- |
 | Document analysis | Set `GEMINI_API_KEY` for live document processing. |
-| Live Spatial Evidence and Earth Intelligence | Register the Google Cloud project for Earth Engine. Configure the service account credentials and tile signing secret. The Netlify watchlist job checks every six hours and stores one observation per parcel and scene ID. |
+| Live Spatial Evidence and Earth Intelligence | Register the Google Cloud project for Earth Engine. Configure the service account credentials and tile signing secret. The on-demand watchlist stores one observation per parcel and scene ID. |
 | Voice sessions | Deploy the [Cloud Run gateway](cloud/voice-review/README.md). Configure its allowed origins and the shared voice-ticket secret, then set `VERDATRACE_VOICE_URL` in the web app. |
 | Field reports and review | Enable `VERDATRACE_FIELD_INSPECTION=true`, enable Cloud Text-to-Speech in the gateway project, and set up Google OAuth, Netlify Database, and Async Workloads. Apply the [Netlify database migrations](netlify/database/migrations) with `npm run db:migrate` on the linked project. Set `VERDATRACE_FIELD_REVIEWERS` to a comma-separated list of designated reviewer emails. |
 | AlphaEarth research view | Set `VERDATRACE_ALPHAEARTH=true` in the Netlify environment after publishing a verified snapshot. |
